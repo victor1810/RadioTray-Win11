@@ -1,4 +1,4 @@
-﻿# Сборка Radio++ для Windows.
+﻿# Сборка RadioTray-Win11 (порт Radio++) для Windows.
 #
 # Требования:
 #   * Windows 10/11 x64;
@@ -9,15 +9,15 @@
 # Использование:
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
-#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.0.0
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.0
 #
 # -Package дополнительно собирает ZIP-комплект в $OutputDir
-# (по умолчанию C:\Users\Public\RadioPlusPlus).
+# (по умолчанию C:\Users\Public\RadioTray-Win11).
 
 param(
     [switch]$Package,
-    [string]$OutputDir = "C:\Users\Public\RadioPlusPlus",
-    [string]$Version = "1.0"
+    [string]$OutputDir = "C:\Users\Public\RadioTray-Win11",
+    [string]$Version = "1.1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,9 +34,9 @@ if (-not (Test-Path $csc)) {
 
 # Пересборка невозможна, пока exe занят запущенным приложением.
 $running = Get-Process -ErrorAction SilentlyContinue |
-    Where-Object { $_.ProcessName -eq "RadioPlusPlus" -or $_.ProcessName -eq "RADIOP~1" -or $_.ProcessName -eq "mpv" }
+    Where-Object { $_.ProcessName -in @("RadioTray-Win11", "RADIOTR~1", "RadioPlusPlus", "RADIOP~1", "mpv") }
 if ($running) {
-    Write-Host "Останавливаю запущенные RadioPlusPlus/mpv..."
+    Write-Host "Останавливаю запущенные RadioTray-Win11/RadioPlusPlus/mpv..."
     $running | Stop-Process -Force
     Start-Sleep -Milliseconds 900
 }
@@ -53,8 +53,8 @@ $arguments = @(
     "/codepage:65001",
     "/win32icon:$assets\app.ico",
     "/win32manifest:$root\app.manifest",
-    "/resource:$assets\icon.png,RadioPlusPlus.icon.png",
-    "/out:$dist\RadioPlusPlus.exe",
+    "/resource:$assets\icon.png,RadioTrayWin11.icon.png",
+    "/out:$dist\RadioTray-Win11.exe",
     "/reference:System.dll",
     "/reference:System.Core.dll",
     "/reference:System.Windows.Forms.dll",
@@ -67,7 +67,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Сборка не удалась (код $LASTEXITCODE)."
 }
 
-$exe = Join-Path $dist "RadioPlusPlus.exe"
+$exe = Join-Path $dist "RadioTray-Win11.exe"
 Write-Host ("Готово: {0} ({1:N0} байт)" -f $exe, (Get-Item $exe).Length)
 
 foreach ($required in @("mpv.exe", "d3dcompiler_43.dll")) {
@@ -81,7 +81,7 @@ if ($Package) {
     $staging = Join-Path $env:TEMP ("RadioTray-Win11_package_" + [Guid]::NewGuid().ToString("N"))
 
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
-    Copy-Item (Join-Path $dist "RadioPlusPlus.exe") $staging
+    Copy-Item (Join-Path $dist "RadioTray-Win11.exe") $staging
     Copy-Item (Join-Path $dist "mpv.exe") $staging
     Copy-Item (Join-Path $dist "d3dcompiler_43.dll") $staging
     foreach ($doc in @("README.txt", "THIRD_PARTY_NOTICES.md")) {

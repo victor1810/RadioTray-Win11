@@ -6,7 +6,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public static class IconFactory
     {
@@ -22,7 +22,7 @@ namespace RadioPlusPlus
                 if (_baseImage == null)
                 {
                     Assembly asm = Assembly.GetExecutingAssembly();
-                    using (Stream stream = asm.GetManifestResourceStream("RadioPlusPlus.icon.png"))
+                    using (Stream stream = asm.GetManifestResourceStream(AppInfo.CodeName + ".icon.png"))
                     {
                         if (stream != null)
                         {

@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public static class YtDlp
     {

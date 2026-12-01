@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public class PopupForm : Form
     {
@@ -105,7 +105,7 @@ namespace RadioPlusPlus
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
 
-            Label station = Ui.Label("Radio++", 13f, true, Ui.Text);
+            Label station = Ui.Label(AppInfo.Name, 13f, true, Ui.Text);
             station.Font = Ui.SemiboldFont(13f);
             station.Dock = DockStyle.Fill;
             station.Margin = new Padding(0);
@@ -316,7 +316,7 @@ namespace RadioPlusPlus
             }
             DialogResult result = MessageBox.Show(
                 "Удалить станцию «" + st.Name + "» из списка?",
-                "Radio++",
+                AppInfo.Name,
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
             if (result == DialogResult.Yes)
@@ -401,7 +401,7 @@ namespace RadioPlusPlus
                 string station = _app.CurrentStationName;
                 string song = _app.CurrentSongTitle;
 
-                _stationLabel.Text = string.IsNullOrEmpty(station) ? "Radio++" : station;
+                _stationLabel.Text = string.IsNullOrEmpty(station) ? AppInfo.Name : station;
                 _titleLabel.Text = string.IsNullOrEmpty(song) ? "Прямой эфир" : song;
                 _statusLabel.Text = _app.StatusText;
                 _statusLabel.ForeColor = StateColor(state);

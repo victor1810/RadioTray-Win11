@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public class TrayApp : ApplicationContext
     {
@@ -74,16 +74,16 @@ namespace RadioPlusPlus
             _tray.Visible = true;
 
             _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset,
-                "RadioPlusPlus_Show_Event");
+                AppInfo.CodeName + "_Show_Event");
             _showThread = new Thread(ShowEventLoop);
             _showThread.IsBackground = true;
-            _showThread.Name = "RadioPlusPlus-show-event";
+            _showThread.Name = AppInfo.CodeName + "-show-event";
             _showThread.Start();
 
             int volume = _settings.KeepVolume ? _settings.LastVolume : _settings.InitialVolume;
             if (_player.Start(volume))
             {
-                Log.Write("Radio++ запущен. Громкость: " + volume);
+                Log.Write(AppInfo.Name + " запущен. Громкость: " + volume);
             }
 
             ApplyAutostart(_settings.StartWithWindows);
@@ -92,7 +92,7 @@ namespace RadioPlusPlus
             {
                 _settings.FirstRun = false;
                 _settings.Save();
-                ShowBalloon("Radio++",
+                ShowBalloon(AppInfo.Name,
                     "Приложение работает в системном трее. Нажмите на значок, чтобы открыть панель радио.",
                     ToolTipIcon.Info, 6000);
             }
@@ -342,17 +342,17 @@ namespace RadioPlusPlus
             string title = _player.CurrentTitle;
             if (string.IsNullOrEmpty(title))
             {
-                ShowBalloon("Radio++", "Сейчас нет названия песни.", ToolTipIcon.Info, 3000);
+                ShowBalloon(AppInfo.Name, "Сейчас нет названия песни.", ToolTipIcon.Info, 3000);
                 return;
             }
             try
             {
                 Clipboard.SetText(title);
-                ShowBalloon("Radio++", "Название скопировано:\n" + title, ToolTipIcon.Info, 3000);
+                ShowBalloon(AppInfo.Name, "Название скопировано:\n" + title, ToolTipIcon.Info, 3000);
             }
             catch (Exception ex)
             {
-                ShowBalloon("Radio++", "Не удалось скопировать: " + ex.Message,
+                ShowBalloon(AppInfo.Name, "Не удалось скопировать: " + ex.Message,
                     ToolTipIcon.Warning, 4000);
             }
         }
@@ -361,20 +361,20 @@ namespace RadioPlusPlus
         {
             if (_downloading)
             {
-                ShowBalloon("Radio++", "Загрузка уже выполняется.", ToolTipIcon.Info, 3000);
+                ShowBalloon(AppInfo.Name, "Загрузка уже выполняется.", ToolTipIcon.Info, 3000);
                 return;
             }
             string title = _player.CurrentTitle;
             if (string.IsNullOrEmpty(title))
             {
-                ShowBalloon("Radio++", "Сейчас нет названия песни для поиска.", ToolTipIcon.Info, 3000);
+                ShowBalloon(AppInfo.Name, "Сейчас нет названия песни для поиска.", ToolTipIcon.Info, 3000);
                 return;
             }
 
             _downloading = true;
             string ytDlp = _settings.YtDlpPath;
             string directory = _settings.DownloadDir;
-            ShowBalloon("Radio++", "Скачивание: " + title, ToolTipIcon.Info, 3000);
+            ShowBalloon(AppInfo.Name, "Скачивание: " + title, ToolTipIcon.Info, 3000);
 
             Task.Factory.StartNew(delegate
             {
@@ -392,14 +392,15 @@ namespace RadioPlusPlus
                         Log.Write("Ошибка загрузки с YouTube: " + error);
                         MessageBox.Show(
                             "Не удалось скачать песню.\n\n" + error.Message +
-                            "\n\nПроверьте, что yt-dlp установлен, а путь к нему указан в настройках Radio++.",
-                            "Radio++",
+                            "\n\nПроверьте, что yt-dlp установлен, а путь к нему указан в настройках " +
+                            AppInfo.Name + ".",
+                            AppInfo.Name,
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Warning);
                     }
                     else
                     {
-                        ShowBalloon("Radio++", "Песня сохранена в папку:\n" + directory,
+                        ShowBalloon(AppInfo.Name, "Песня сохранена в папку:\n" + directory,
                             ToolTipIcon.Info, 5000);
                     }
                 });
@@ -494,14 +495,23 @@ namespace RadioPlusPlus
                     if (enabled)
                     {
                         string command = "\"" + Application.ExecutablePath + "\" --tray";
-                        key.SetValue("RadioPlusPlus", command, RegistryValueKind.String);
+                        key.SetValue(AppInfo.RunKeyName, command, RegistryValueKind.String);
                     }
                     else
                     {
-                        if (key.GetValue("RadioPlusPlus") != null)
+                        if (key.GetValue(AppInfo.RunKeyName) != null)
                         {
-                            key.DeleteValue("RadioPlusPlus", false);
+                            key.DeleteValue(AppInfo.RunKeyName, false);
                         }
+                    }
+
+                    // Удаляем ссылку на старый exe, если она осталась после переименования.
+                    try
+                    {
+                        key.DeleteValue(AppInfo.LegacyRunKeyName, false);
+                    }
+                    catch
+                    {
                     }
                 }
             }
@@ -510,7 +520,7 @@ namespace RadioPlusPlus
                 Log.Write("Не удалось изменить автозапуск: " + ex);
                 if (enabled)
                 {
-                    ShowBalloon("Radio++", "Не удалось включить автозапуск: " + ex.Message,
+                    ShowBalloon(AppInfo.Name, "Не удалось включить автозапуск: " + ex.Message,
                         ToolTipIcon.Warning, 5000);
                 }
             }
@@ -533,7 +543,7 @@ namespace RadioPlusPlus
             string stationName = CurrentStationName;
             string song = _player.CurrentTitle;
             ToolStripMenuItem now = new ToolStripMenuItem(
-                string.IsNullOrEmpty(stationName) ? "Radio++" : "Сейчас: " + stationName);
+                string.IsNullOrEmpty(stationName) ? AppInfo.Name : "Сейчас: " + stationName);
             now.Enabled = false;
             _menu.Items.Add(now);
             if (!string.IsNullOrEmpty(song))
@@ -698,7 +708,7 @@ namespace RadioPlusPlus
         private void OnPlayerError(string message)
         {
             Log.Write("Ошибка плеера: " + message);
-            ShowBalloon("Radio++ — ошибка", Ui.Truncate(message, 240),
+            ShowBalloon(AppInfo.Name + " — ошибка", Ui.Truncate(message, 240),
                 ToolTipIcon.Error, 8000);
         }
 
@@ -721,11 +731,11 @@ namespace RadioPlusPlus
             string text;
             if (_player.State == PlaybackState.Stopped)
             {
-                text = "Radio++ — остановлено";
+                text = AppInfo.Name + " — остановлено";
             }
             else
             {
-                text = "Radio++";
+                text = AppInfo.Name;
                 if (_settings.ShowStationInTooltip && !string.IsNullOrEmpty(station))
                 {
                     text += " — " + station;
@@ -794,7 +804,7 @@ namespace RadioPlusPlus
                 return;
             }
             _exiting = true;
-            Log.Write("Выход из Radio++");
+            Log.Write("Выход из " + AppInfo.Name);
 
             _saveTimer.Stop();
             _settings.LastVolume = _player.Volume;

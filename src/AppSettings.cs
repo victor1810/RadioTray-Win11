@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using System.Web.Script.Serialization;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public class Station
     {
@@ -87,7 +87,59 @@ namespace RadioPlusPlus
             {
                 return Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "Radio++");
+                    AppInfo.DataDirName);
+            }
+        }
+
+        private static string LegacyDataDir
+        {
+            get
+            {
+                return Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    AppInfo.LegacyDataDirName);
+            }
+        }
+
+        /// <summary>
+        /// Переносит настройки из старой папки %APPDATA%\Radio++ в новую.
+        /// Вызывается до первого обращения к Log/Settings.
+        /// </summary>
+        public static void MigrateLegacyData()
+        {
+            try
+            {
+                string oldDir = LegacyDataDir;
+                if (!Directory.Exists(oldDir) || string.Equals(oldDir, DataDir, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                Directory.CreateDirectory(DataDir);
+                foreach (string file in Directory.GetFiles(oldDir))
+                {
+                    string target = Path.Combine(DataDir, Path.GetFileName(file));
+                    if (!File.Exists(target))
+                    {
+                        File.Move(file, target);
+                    }
+                }
+
+                try
+                {
+                    if (Directory.GetFileSystemEntries(oldDir).Length == 0)
+                    {
+                        Directory.Delete(oldDir);
+                    }
+                }
+                catch
+                {
+                    // Старую папку можно оставить — она больше не используется.
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Не удалось перенести старые настройки: " + ex);
             }
         }
 

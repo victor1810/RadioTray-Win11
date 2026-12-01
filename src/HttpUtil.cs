@@ -3,7 +3,7 @@ using System.IO;
 using System.Net;
 using System.Text;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public static class HttpUtil
     {
@@ -23,7 +23,7 @@ namespace RadioPlusPlus
             }
 
             HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "RadioPlusPlus/1.0 (Windows; internet radio tray player)";
+            request.UserAgent = AppInfo.CodeName + "/1.1 (Windows; internet radio tray player)";
             request.Accept = "application/json";
             request.Timeout = timeoutMilliseconds;
             request.ReadWriteTimeout = timeoutMilliseconds;

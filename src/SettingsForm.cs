@@ -5,7 +5,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public class SettingsForm : Form
     {
@@ -36,7 +36,7 @@ namespace RadioPlusPlus
         public SettingsForm(AppSettings source, bool openSearchTab)
         {
             _draft = source.Clone();
-            Text = "Radio++ — настройки";
+            Text = AppInfo.Name + " — настройки";
             StartPosition = FormStartPosition.CenterScreen;
             Size = new Size(780, 620);
             MinimumSize = new Size(700, 520);
@@ -438,7 +438,8 @@ namespace RadioPlusPlus
             hint.Height = 56;
             hint.Dock = DockStyle.Fill;
             hint.ForeColor = SystemColors.GrayText;
-            hint.Text = "Кнопка «Скачать» в панели Radio++ сохраняет текущую песню через yt-dlp. " +
+            hint.Text = "Кнопка «Скачать» в панели " + AppInfo.Name +
+                        " сохраняет текущую песню через yt-dlp. " +
                         "Укажите путь к yt-dlp.exe, если программа не находится в PATH. " +
                         "Соблюдайте авторские права.";
             root.Controls.Add(hint, 0, 0);
@@ -563,7 +564,7 @@ namespace RadioPlusPlus
         {
             DialogResult result = MessageBox.Show(
                 "Заменить текущий список станций стандартным?",
-                "Radio++",
+                AppInfo.Name,
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
             if (result != DialogResult.Yes)
@@ -783,7 +784,7 @@ namespace RadioPlusPlus
                     row.Selected = true;
                     _stationsGrid.CurrentCell = row.Cells[name.Length == 0 ? 1 : 2];
                     MessageBox.Show(this, "У станции должны быть заполнены название и адрес.",
-                        "Radio++", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
                 if (urls.ContainsKey(url))
@@ -793,7 +794,7 @@ namespace RadioPlusPlus
                     row.Selected = true;
                     _stationsGrid.CurrentCell = row.Cells[2];
                     MessageBox.Show(this, "Адрес потока повторяется:\n" + url,
-                        "Radio++", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
                 urls[url] = true;
@@ -815,7 +816,7 @@ namespace RadioPlusPlus
             {
                 _tabs.SelectedIndex = 0;
                 MessageBox.Show(this, "Отметьте хотя бы одну станцию, которая будет видна в меню.",
-                    "Radio++", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 

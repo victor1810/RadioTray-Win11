@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public enum PlaybackState
     {
@@ -188,7 +188,7 @@ namespace RadioPlusPlus
                     return false;
                 }
 
-                _pipeName = "RadioPlusPlus_" + Guid.NewGuid().ToString("N");
+                _pipeName = AppInfo.CodeName + "_" + Guid.NewGuid().ToString("N");
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = exePath;
                 psi.Arguments = BuildArguments(_pipeName);
@@ -306,8 +306,8 @@ namespace RadioPlusPlus
             sb.Append("--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5 ");
             sb.Append("--msg-level=all=warn ");
             sb.Append("--volume=").Append(_volume.ToString(CultureInfo.InvariantCulture)).Append(' ');
-            sb.Append("--audio-client-name=").Append(QuoteArgument("Radio++")).Append(' ');
-            sb.Append("--title=").Append(QuoteArgument("Radio++")).Append(' ');
+            sb.Append("--audio-client-name=").Append(QuoteArgument(AppInfo.CodeName)).Append(' ');
+            sb.Append("--title=").Append(QuoteArgument(AppInfo.Name)).Append(' ');
             sb.Append("--user-agent=").Append(QuoteArgument(
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")).Append(' ');

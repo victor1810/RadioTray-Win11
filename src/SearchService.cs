@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Web.Script.Serialization;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public class SearchResult
     {

@@ -6,15 +6,16 @@
 которое живёт в системном трее и не мешает работе.
 
 > **Репозиторий:** [victor1810/RadioTray-Win11](https://github.com/victor1810/RadioTray-Win11).
-> Само приложение по-прежнему называется Radio++, а исполняемый файл — `RadioPlusPlus.exe`.
+> Приложение называется **RadioTray-Win11**, исполняемый файл — `RadioTray-Win11.exe`.
+> Настройки из старой версии (`%APPDATA%\Radio++`) переносятся при первом запуске.
 > Готовые бинарники из `dist/` не хранятся в Git (см. «Сборка из исходников»).
 
 ## Быстрый старт
 
-1. Распакуйте архив в любую папку (например, `C:\Program Files\Radio++` или
-   `D:\Radio++`). Важно, чтобы рядом с `RadioPlusPlus.exe` лежали `mpv.exe` и
-   `d3dcompiler_43.dll`.
-2. Запустите `RadioPlusPlus.exe`.
+1. Распакуйте архив в любую папку (например, `C:\Program Files\RadioTray-Win11`
+   или `D:\RadioTray-Win11`). Важно, чтобы рядом с `RadioTray-Win11.exe` лежали
+   `mpv.exe` и `d3dcompiler_43.dll`.
+2. Запустите `RadioTray-Win11.exe`.
 3. Значок появится в области уведомлений (возможно, в переполненном меню «^»).
    - **Левый клик** — открыть панель радио.
    - **Правый клик** — контекстное меню.
@@ -22,7 +23,7 @@
    последнюю станцию (если включён автозапуск).
 
 Отдельного установщика нет: приложение переносимое, настройки хранятся в профиле
-пользователя. Чтобы удалить Radio++, закройте его через «Выход» и удалите папку
+пользователя. Чтобы удалить RadioTray-Win11, закройте его через «Выход» и удалите папку
 с программой.
 
 ## Возможности
@@ -89,13 +90,18 @@
 
 ## Где хранятся данные
 
-Всё лежит в `%APPDATA%\Radio++`:
+Всё лежит в `%APPDATA%\RadioTray-Win11`:
 
 | Файл | Назначение |
 | --- | --- |
 | `settings.json` | станции и настройки |
 | `app.log` | журнал приложения |
 | `mpv.log` | журнал mpv |
+
+При первом запуске после переименования файлы из `%APPDATA%\Radio++`
+перемещаются в новую папку — список станций и настройки сохраняются. Старая
+запись автозапуска `RadioPlusPlus` также удаляется и заменяется на
+`RadioTray-Win11`.
 
 Удаление этой папки сбрасывает настройки к стандартным. При повреждении
 `settings.json` рядом сохраняется копия `settings.json.bad`.
@@ -104,7 +110,7 @@
 
 Готовый архив можно скачать со страницы
 [Releases](https://github.com/victor1810/RadioTray-Win11/releases). Он уже
-содержит `RadioPlusPlus.exe`, `mpv.exe` и `d3dcompiler_43.dll`.
+содержит `RadioTray-Win11.exe`, `mpv.exe` и `d3dcompiler_43.dll`.
 
 Для сборки из исходников нужны Windows 10/11 x64 и .NET Framework 4.8 (в Windows
 11 он уже есть). Visual Studio и .NET SDK не требуются: используется `csc.exe`.
@@ -121,10 +127,10 @@ powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.0
 ```
 
-Без `-Package` готовый файл появится в `dist\RadioPlusPlus.exe`. С `-Package`
+Без `-Package` готовый файл появится в `dist\RadioTray-Win11.exe`. С `-Package`
 создаётся ZIP `artifacts\RadioTray-Win11-<версия>-win64.zip`.
 
 При каждом коммите в `main` GitHub Actions проверяет сборку и загружает архив
@@ -148,10 +154,10 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artif
   сертификатом. Нажмите «Подробнее» → «Выполнить в любом случае», если
   скачали архив из доверенного источника.
 - **«Не удалось запустить mpv».** Убедитесь, что `mpv.exe` и
-  `d3dcompiler_43.dll` лежат в одной папке с `RadioPlusPlus.exe` и не удалены
+  `d3dcompiler_43.dll` лежат в одной папке с `RadioTray-Win11.exe` и не удалены
   антивирусом.
-- **Приложение не пересобирается.** Остановите `RadioPlusPlus` и `mpv` — файл
-  `dist\RadioPlusPlus.exe` занят.
+- **Приложение не пересобирается.** Остановите `RadioTray-Win11` и `mpv` — файл
+  `dist\RadioTray-Win11.exe` занят.
 
 ## Благодарности
 

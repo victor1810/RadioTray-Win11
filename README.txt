@@ -6,21 +6,22 @@
 и всегда под рукой.
 
 Репозиторий: https://github.com/victor1810/RadioTray-Win11
-Исполняемый файл по-прежнему называется RadioPlusPlus.exe.
+Исполняемый файл называется RadioTray-Win11.exe.
+Настройки из старой версии (%APPDATA%\Radio++) переносятся автоматически.
 Готовые бинарники из dist не входят в репозиторий.
 
-Версия 1.0.0
+Версия 1.1.0
 
 
 БЫСТРЫЙ СТАРТ
 -------------
 
-1. Распакуйте архив в любую папку, например C:\Program Files\Radio++
-   или D:\Radio++.
-   Важно: рядом с RadioPlusPlus.exe должны лежать mpv.exe
+1. Распакуйте архив в любую папку, например C:\Program Files\RadioTray-Win11
+   или D:\RadioTray-Win11.
+   Важно: рядом с RadioTray-Win11.exe должны лежать mpv.exe
    и d3dcompiler_43.dll.
 
-2. Запустите RadioPlusPlus.exe.
+2. Запустите RadioTray-Win11.exe.
 
 3. Значок появится в области уведомлений (возможно, в переполненном
    меню «^»).
@@ -31,7 +32,7 @@
    станцию, если включён автозапуск.
 
 Установщика нет: программа переносимая, настройки хранятся в профиле
-пользователя. Для удаления закройте Radio++ через «Выход» и удалите
+пользователя. Для удаления закройте RadioTray-Win11 через «Выход» и удалите
 папку с программой.
 
 
@@ -117,11 +118,15 @@
 ГДЕ ХРАНЯТСЯ ДАННЫЕ
 -------------------
 
-Папка: %APPDATA%\Radio++
+Папка: %APPDATA%\RadioTray-Win11
 
   settings.json   станции и настройки
   app.log         журнал приложения
   mpv.log         журнал mpv
+
+При первом запуске файлы из %APPDATA%\Radio++ перемещаются в новую папку,
+поэтому список станций и настройки сохраняются. Старая запись автозапуска
+RadioPlusPlus заменяется на RadioTray-Win11.
 
 Удаление этой папки сбрасывает настройки к стандартным.
 При повреждении settings.json рядом сохраняется копия settings.json.bad.
@@ -140,9 +145,9 @@ Visual Studio и .NET SDK не требуются: используется csc.
   powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
 
   powershell -ExecutionPolicy Bypass -File .\build.ps1
-  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.0.0
+  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.0
 
-Готовый файл появится в dist\RadioPlusPlus.exe. Ключ -Package создаст ZIP
+Готовый файл появится в dist\RadioTray-Win11.exe. Ключ -Package создаст ZIP
 artifacts\RadioTray-Win11-<версия>-win64.zip. Готовый архив также доступен
 на странице https://github.com/victor1810/RadioTray-Win11/releases.
 
@@ -174,10 +179,10 @@ SmartScreen предупреждает о неизвестном издател�
 
 «Не удалось запустить mpv»
   Убедитесь, что mpv.exe и d3dcompiler_43.dll лежат в одной папке
-  с RadioPlusPlus.exe и не удалены антивирусом.
+  с RadioTray-Win11.exe и не удалены антивирусом.
 
 Приложение не пересобирается
-  Остановите RadioPlusPlus и mpv: файл dist\RadioPlusPlus.exe занят.
+  Остановите RadioTray-Win11 и mpv: файл dist\RadioTray-Win11.exe занят.
 
 
 БЛАГОДАРНОСТИ

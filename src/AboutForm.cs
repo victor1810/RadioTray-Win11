@@ -3,13 +3,13 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     public class AboutForm : Form
     {
         public AboutForm()
         {
-            Text = "О программе Radio++";
+            Text = "О программе " + AppInfo.Name;
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -20,13 +20,13 @@ namespace RadioPlusPlus
             AutoScaleMode = AutoScaleMode.Dpi;
 
             Label title = new Label();
-            title.Text = "Radio++ для Windows";
+            title.Text = AppInfo.Name + " для Windows";
             title.Font = new Font("Segoe UI Semibold", 18f, FontStyle.Regular, GraphicsUnit.Point);
             title.AutoSize = true;
             title.Location = new Point(24, 20);
 
             Label version = new Label();
-            version.Text = "Версия 1.0 · интернет-радио в системном трее";
+            version.Text = "Версия 1.1 · интернет-радио в системном трее";
             version.AutoSize = true;
             version.ForeColor = SystemColors.GrayText;
             version.Location = new Point(26, 60);
@@ -97,7 +97,7 @@ namespace RadioPlusPlus
             catch (Exception ex)
             {
                 MessageBox.Show("Не удалось открыть ссылку: " + ex.Message,
-                    "Radio++", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -113,7 +113,7 @@ namespace RadioPlusPlus
             catch (Exception ex)
             {
                 MessageBox.Show("Не удалось открыть папку: " + ex.Message,
-                    "Radio++", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -123,7 +123,7 @@ namespace RadioPlusPlus
             {
                 if (!System.IO.File.Exists(path))
                 {
-                    MessageBox.Show("Журнал пока пуст.", "Radio++",
+                    MessageBox.Show("Журнал пока пуст.", AppInfo.Name,
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -134,7 +134,7 @@ namespace RadioPlusPlus
             catch (Exception ex)
             {
                 MessageBox.Show("Не удалось открыть журнал: " + ex.Message,
-                    "Radio++", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
     }

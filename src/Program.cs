@@ -3,7 +3,7 @@ using System.Net;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace RadioPlusPlus
+namespace RadioTrayWin11
 {
     internal static class Program
     {
@@ -11,7 +11,7 @@ namespace RadioPlusPlus
         private static void Main(string[] args)
         {
             bool createdNew;
-            using (Mutex mutex = new Mutex(true, "RadioPlusPlus_SingleInstance_Mutex", out createdNew))
+            using (Mutex mutex = new Mutex(true, AppInfo.CodeName + "_SingleInstance_Mutex", out createdNew))
             {
                 if (!createdNew)
                 {
@@ -19,7 +19,7 @@ namespace RadioPlusPlus
                     try
                     {
                         using (EventWaitHandle showEvent =
-                            EventWaitHandle.OpenExisting("RadioPlusPlus_Show_Event"))
+                            EventWaitHandle.OpenExisting(AppInfo.CodeName + "_Show_Event"))
                         {
                             showEvent.Set();
                         }
@@ -30,7 +30,8 @@ namespace RadioPlusPlus
                     return;
                 }
 
-                Log.Write("=== Запуск Radio++ ===");
+                AppSettings.MigrateLegacyData();
+                Log.Write("=== Запуск " + AppInfo.Name + " ===");
 
                 try
                 {
@@ -49,8 +50,8 @@ namespace RadioPlusPlus
                     Log.Write("Необработанное исключение интерфейса: " + e.Exception);
                     MessageBox.Show(
                         "Произошла ошибка:\n\n" + e.Exception.Message +
-                        "\n\nПодробности записаны в журнал Radio++.",
-                        "Radio++",
+                        "\n\nПодробности записаны в журнал " + AppInfo.Name + ".",
+                        AppInfo.Name,
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
                 };
@@ -68,9 +69,9 @@ namespace RadioPlusPlus
                 {
                     Log.Write("Критическая ошибка запуска: " + ex);
                     MessageBox.Show(
-                        "Не удалось запустить Radio++:\n\n" + ex.Message +
+                        "Не удалось запустить " + AppInfo.Name + ":\n\n" + ex.Message +
                         "\n\nПодробности записаны в журнал:\n" + LogPathSafe(),
-                        "Radio++",
+                        AppInfo.Name,
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
                 }
@@ -85,7 +86,7 @@ namespace RadioPlusPlus
             }
             catch
             {
-                return "%APPDATA%\\Radio++\\app.log";
+                return "%APPDATA%\\" + AppInfo.DataDirName + "\\app.log";
             }
         }
     }
