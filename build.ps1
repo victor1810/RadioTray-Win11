@@ -1,0 +1,98 @@
+﻿# Сборка Radio++ для Windows.
+#
+# Требования:
+#   * Windows 10/11 x64;
+#   * .NET Framework 4.8 (в Windows 11 уже установлен);
+#   * csc.exe из состава .NET Framework;
+#   * mpv.exe и d3dcompiler_43.dll в папке dist (не хранятся в Git, положите их вручную).
+#
+# Использование:
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
+#
+# -Package дополнительно собирает ZIP-комплект в C:\Users\Public\RadioPlusPlus.
+
+param(
+    [switch]$Package
+)
+
+$ErrorActionPreference = "Stop"
+
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$src = Join-Path $root "src"
+$dist = Join-Path $root "dist"
+$assets = Join-Path $root "assets"
+$csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+
+if (-not (Test-Path $csc)) {
+    throw "Не найден csc.exe: $csc. Установите .NET Framework 4.8."
+}
+
+# Пересборка невозможна, пока exe занят запущенным приложением.
+$running = Get-Process -ErrorAction SilentlyContinue |
+    Where-Object { $_.ProcessName -eq "RadioPlusPlus" -or $_.ProcessName -eq "RADIOP~1" -or $_.ProcessName -eq "mpv" }
+if ($running) {
+    Write-Host "Останавливаю запущенные RadioPlusPlus/mpv..."
+    $running | Stop-Process -Force
+    Start-Sleep -Milliseconds 900
+}
+
+New-Item -ItemType Directory -Force -Path $dist | Out-Null
+
+$sources = Get-ChildItem -Path $src -Filter "*.cs" | Sort-Object Name | ForEach-Object { $_.FullName }
+
+$arguments = @(
+    "/nologo",
+    "/target:winexe",
+    "/platform:anycpu",
+    "/optimize+",
+    "/codepage:65001",
+    "/win32icon:$assets\app.ico",
+    "/win32manifest:$root\app.manifest",
+    "/resource:$assets\icon.png,RadioPlusPlus.icon.png",
+    "/out:$dist\RadioPlusPlus.exe",
+    "/reference:System.dll",
+    "/reference:System.Core.dll",
+    "/reference:System.Windows.Forms.dll",
+    "/reference:System.Drawing.dll",
+    "/reference:System.Web.Extensions.dll"
+) + $sources
+
+& $csc $arguments
+if ($LASTEXITCODE -ne 0) {
+    throw "Сборка не удалась (код $LASTEXITCODE)."
+}
+
+$exe = Join-Path $dist "RadioPlusPlus.exe"
+Write-Host ("Готово: {0} ({1:N0} байт)" -f $exe, (Get-Item $exe).Length)
+
+foreach ($required in @("mpv.exe", "d3dcompiler_43.dll")) {
+    if (-not (Test-Path (Join-Path $dist $required))) {
+        Write-Warning "В dist отсутствует $required — без него воспроизведение не заработает."
+    }
+}
+
+if ($Package) {
+    $target = "C:\Users\Public\RadioPlusPlus"
+    $staging = Join-Path $env:TEMP ("RadioPlusPlus_package_" + [Guid]::NewGuid().ToString("N"))
+
+    New-Item -ItemType Directory -Force -Path $staging | Out-Null
+    Copy-Item (Join-Path $dist "RadioPlusPlus.exe") $staging
+    Copy-Item (Join-Path $dist "mpv.exe") $staging
+    Copy-Item (Join-Path $dist "d3dcompiler_43.dll") $staging
+    Copy-Item (Join-Path $root "README.txt") $staging -ErrorAction SilentlyContinue
+
+    New-Item -ItemType Directory -Force -Path $target | Out-Null
+    Get-ChildItem -Path $staging | Copy-Item -Destination $target -Force
+
+    $zip = Join-Path $target "RadioPlusPlus-1.0-win64.zip"
+    if (Test-Path $zip) {
+        Remove-Item $zip -Force
+    }
+    Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $zip -CompressionLevel Optimal
+
+    Remove-Item $staging -Recurse -Force
+
+    Write-Host "Комплект: $target"
+    Write-Host "Архив:   $zip"
+}
