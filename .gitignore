@@ -1,6 +1,7 @@
 # Build outputs and bundled third-party binaries.
 # mpv.exe is larger than GitHub's 100 MiB file limit, so dist/ is not committed.
 dist/
+artifacts/
 *.exe
 *.dll
 

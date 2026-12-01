@@ -135,13 +135,16 @@ Visual Studio и .NET SDK не требуются: используется csc.
 .NET Framework.
 
 Файлы dist\mpv.exe и dist\d3dcompiler_43.dll не хранятся в Git (mpv.exe
-больше лимита GitHub на файл). Положите их в dist вручную перед сборкой.
+больше лимита GitHub на файл). Скачайте их из официальных источников:
+
+  powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
 
   powershell -ExecutionPolicy Bypass -File .\build.ps1
-  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
+  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.0.0
 
-Готовый файл появится в dist\RadioPlusPlus.exe. Ключ -Package дополнительно
-соберёт комплект и ZIP в C:\Users\Public\RadioPlusPlus.
+Готовый файл появится в dist\RadioPlusPlus.exe. Ключ -Package создаст ZIP
+artifacts\RadioTray-Win11-<версия>-win64.zip. Готовый архив также доступен
+на странице https://github.com/victor1810/RadioTray-Win11/releases.
 
 
 РЕШЕНИЕ ПРОБЛЕМ

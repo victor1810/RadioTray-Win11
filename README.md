@@ -100,25 +100,35 @@
 
 ## Сборка из исходников
 
-В репозитории есть папки `src`, `assets`, `dist` (создаётся при сборке),
-`app.manifest` и скрипт `build.ps1`. Нужен Windows 10/11 x64 с .NET Framework
-4.8 (в Windows 11 он уже есть).
+Готовый архив можно скачать со страницы
+[Releases](https://github.com/victor1810/RadioTray-Win11/releases). Он уже
+содержит `RadioPlusPlus.exe`, `mpv.exe` и `d3dcompiler_43.dll`.
+
+Для сборки из исходников нужны Windows 10/11 x64 и .NET Framework 4.8 (в Windows
+11 он уже есть). Visual Studio и .NET SDK не требуются: используется `csc.exe`.
 
 Файлы `dist\mpv.exe` и `dist\d3dcompiler_43.dll` **не входят в репозиторий**:
-`mpv.exe` больше лимита GitHub на один файл (100 МиБ). Перед сборкой положите
-их в `dist` вручную — из исходного комплекта Radio++ или из официальной сборки
-mpv для Windows.
+`mpv.exe` больше лимита GitHub на один файл (100 МиБ). Их можно скачать
+автоматически из официальных источников:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
+```
+
+Далее сборка и упаковка:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.0.0
 ```
 
-Готовый файл появится в `dist\RadioPlusPlus.exe`. Команда
-`.\build.ps1 -Package` дополнительно соберёт комплект и ZIP в
-`C:\Users\Public\RadioPlusPlus`.
+Без `-Package` готовый файл появится в `dist\RadioPlusPlus.exe`. С `-Package`
+создаётся ZIP `artifacts\RadioTray-Win11-<версия>-win64.zip`.
 
-Сборка выполняется компилятором `csc.exe` из .NET Framework, без Visual Studio
-и без .NET SDK.
+При каждом коммите в `main` GitHub Actions проверяет сборку и загружает архив
+как артефакт. При публикации тега `v*` тот же архив автоматически выкладывается
+в [Releases](https://github.com/victor1810/RadioTray-Win11/releases). Состав
+сторонних компонентов описан в `THIRD_PARTY_NOTICES.md`.
 
 ## Решение проблем
 

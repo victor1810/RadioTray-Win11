@@ -9,11 +9,15 @@
 # Использование:
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.0.0
 #
-# -Package дополнительно собирает ZIP-комплект в C:\Users\Public\RadioPlusPlus.
+# -Package дополнительно собирает ZIP-комплект в $OutputDir
+# (по умолчанию C:\Users\Public\RadioPlusPlus).
 
 param(
-    [switch]$Package
+    [switch]$Package,
+    [string]$OutputDir = "C:\Users\Public\RadioPlusPlus",
+    [string]$Version = "1.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -73,19 +77,22 @@ foreach ($required in @("mpv.exe", "d3dcompiler_43.dll")) {
 }
 
 if ($Package) {
-    $target = "C:\Users\Public\RadioPlusPlus"
-    $staging = Join-Path $env:TEMP ("RadioPlusPlus_package_" + [Guid]::NewGuid().ToString("N"))
+    $target = $OutputDir
+    $staging = Join-Path $env:TEMP ("RadioTray-Win11_package_" + [Guid]::NewGuid().ToString("N"))
 
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
     Copy-Item (Join-Path $dist "RadioPlusPlus.exe") $staging
     Copy-Item (Join-Path $dist "mpv.exe") $staging
     Copy-Item (Join-Path $dist "d3dcompiler_43.dll") $staging
-    Copy-Item (Join-Path $root "README.txt") $staging -ErrorAction SilentlyContinue
+    foreach ($doc in @("README.txt", "THIRD_PARTY_NOTICES.md")) {
+        Copy-Item (Join-Path $root $doc) $staging -ErrorAction SilentlyContinue
+    }
+    Copy-Item (Join-Path $dist "LICENSE.GPL") $staging -ErrorAction SilentlyContinue
 
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     Get-ChildItem -Path $staging | Copy-Item -Destination $target -Force
 
-    $zip = Join-Path $target "RadioPlusPlus-1.0-win64.zip"
+    $zip = Join-Path $target "RadioTray-Win11-$Version-win64.zip"
     if (Test-Path $zip) {
         Remove-Item $zip -Force
     }
