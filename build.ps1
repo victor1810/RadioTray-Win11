@@ -9,7 +9,7 @@
 # Использование:
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
-#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.0
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.1
 #
 # -Package дополнительно собирает ZIP-комплект в $OutputDir
 # (по умолчанию C:\Users\Public\RadioTray-Win11).
@@ -17,7 +17,7 @@
 param(
     [switch]$Package,
     [string]$OutputDir = "C:\Users\Public\RadioTray-Win11",
-    [string]$Version = "1.1"
+    [string]$Version = "1.1.1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -84,7 +84,7 @@ if ($Package) {
     Copy-Item (Join-Path $dist "RadioTray-Win11.exe") $staging
     Copy-Item (Join-Path $dist "mpv.exe") $staging
     Copy-Item (Join-Path $dist "d3dcompiler_43.dll") $staging
-    foreach ($doc in @("README.txt", "THIRD_PARTY_NOTICES.md")) {
+    foreach ($doc in @("README.txt", "LICENSE", "THIRD_PARTY_NOTICES.md")) {
         Copy-Item (Join-Path $root $doc) $staging -ErrorAction SilentlyContinue
     }
     Copy-Item (Join-Path $dist "LICENSE.GPL") $staging -ErrorAction SilentlyContinue

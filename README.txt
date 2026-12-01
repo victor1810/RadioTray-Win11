@@ -10,7 +10,7 @@
 Настройки из старой версии (%APPDATA%\Radio++) переносятся автоматически.
 Готовые бинарники из dist не входят в репозиторий.
 
-Версия 1.1.0
+Версия 1.1.1
 
 
 БЫСТРЫЙ СТАРТ
@@ -145,7 +145,7 @@ Visual Studio и .NET SDK не требуются: используется csc.
   powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
 
   powershell -ExecutionPolicy Bypass -File .\build.ps1
-  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.0
+  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.1
 
 Готовый файл появится в dist\RadioTray-Win11.exe. Ключ -Package создаст ZIP
 artifacts\RadioTray-Win11-<версия>-win64.zip. Готовый архив также доступен
@@ -183,6 +183,15 @@ SmartScreen предупреждает о неизвестном издател�
 
 Приложение не пересобирается
   Остановите RadioTray-Win11 и mpv: файл dist\RadioTray-Win11.exe занят.
+
+
+ЛИЦЕНЗИЯ
+--------
+
+Исходный код RadioTray-Win11 распространяется под лицензией MIT (файл LICENSE).
+Сторонние бинарники в архиве (mpv.exe, d3dcompiler_43.dll) поставляются по своим
+лицензиям: см. THIRD_PARTY_NOTICES.md. Лицензия MIT не отменяет авторство
+оригинального апплета Radio++.
 
 
 БЛАГОДАРНОСТИ

@@ -127,7 +127,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.0
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.1
 ```
 
 Без `-Package` готовый файл появится в `dist\RadioTray-Win11.exe`. С `-Package`
@@ -158,6 +158,13 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artif
   антивирусом.
 - **Приложение не пересобирается.** Остановите `RadioTray-Win11` и `mpv` — файл
   `dist\RadioTray-Win11.exe` занят.
+
+## Лицензия
+
+Исходный код RadioTray-Win11 распространяется под [MIT](LICENSE). Сторонние
+бинарники в готовом архиве (`mpv.exe`, `d3dcompiler_43.dll`) поставляются по
+своим лицензиям — подробности в `THIRD_PARTY_NOTICES.md`. Лицензия MIT не
+отменяет авторство оригинального апплета Radio++.
 
 ## Благодарности
 
