@@ -1,5 +1,7 @@
 # RadioTray-Win11 — Radio++ для Windows 11
 
+[![Build and Release](https://github.com/victor1810/RadioTray-Win11/actions/workflows/build-release.yml/badge.svg)](https://github.com/victor1810/RadioTray-Win11/actions/workflows/build-release.yml)
+
 Порт апплета **Radio++** из Linux Mint (Cinnamon) на Windows 11: интернет-радио,
 которое живёт в системном трее и не мешает работе.
 
