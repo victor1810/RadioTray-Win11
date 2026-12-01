@@ -26,7 +26,7 @@ namespace RadioTrayWin11
             title.Location = new Point(24, 20);
 
             Label version = new Label();
-            version.Text = "Версия 1.1.1 · интернет-радио в системном трее";
+            version.Text = "Версия 1.1.2 · интернет-радио в системном трее";
             version.AutoSize = true;
             version.ForeColor = SystemColors.GrayText;
             version.Location = new Point(26, 60);
