@@ -73,11 +73,35 @@ namespace RadioTrayWin11
                     g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                     using (SolidBrush outline = new SolidBrush(Color.FromArgb(245, 245, 245)))
                     {
-                        g.FillEllipse(outline, 19f, 19f, 13f, 13f);
+                        g.FillEllipse(outline, 18f, 18f, 14f, 14f);
                     }
                     using (SolidBrush brush = new SolidBrush(dot))
                     {
-                        g.FillEllipse(brush, 21f, 21f, 9f, 9f);
+                        g.FillEllipse(brush, 20f, 20f, 10f, 10f);
+                    }
+                    // Маленький индикатор формы состояния внутри точки.
+                    using (Pen p = new Pen(Color.FromArgb(230, 255, 255, 255), 1.6f))
+                    {
+                        if (state == PlaybackState.Playing)
+                        {
+                            g.DrawLine(p, 23.5f, 22.5f, 23.5f, 27.5f);
+                            g.DrawLine(p, 26.5f, 22.5f, 26.5f, 27.5f);
+                        }
+                        else if (state == PlaybackState.Paused)
+                        {
+                            PointF[] tri = new PointF[] { new PointF(23.2f, 22.2f), new PointF(27.8f, 25f), new PointF(23.2f, 27.8f) };
+                            g.DrawLines(p, tri);
+                            g.DrawLine(p, 23.2f, 22.2f, 23.2f, 27.8f);
+                        }
+                        else if (state == PlaybackState.Error)
+                        {
+                            g.DrawLine(p, 23f, 23f, 27f, 27f);
+                            g.DrawLine(p, 27f, 23f, 23f, 27f);
+                        }
+                        else if (state == PlaybackState.Loading)
+                        {
+                            g.DrawArc(p, 22.2f, 22.2f, 5.6f, 5.6f, 30, 250);
+                        }
                     }
                 }
                 IntPtr handle = bmp.GetHicon();

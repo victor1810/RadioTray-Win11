@@ -25,5 +25,9 @@ namespace RadioTrayWin11
 
         /// Имя значения автозапуска в HKCU\...\Run.
         public const string RunKeyName = "RadioTray-Win11";
+
+        /// Адрес релизов GitHub.
+        public const string ReleasesApiUrl = "https://api.github.com/repos/victor1810/RadioTray-Win11/releases/latest";
+        public const string ReleasesPageUrl = "https://github.com/victor1810/RadioTray-Win11/releases/latest";
     }
 }

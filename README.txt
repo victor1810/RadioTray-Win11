@@ -1,4 +1,4 @@
-﻿RADIOTRAY-WIN11 — RADIO++ ДЛЯ WINDOWS 11
+RADIOTRAY-WIN11 — RADIO++ ДЛЯ WINDOWS 11
 ========================================
 
 Порт апплета Radio++ из Linux Mint (Cinnamon) на Windows 11.
@@ -145,7 +145,8 @@ Visual Studio и .NET SDK не требуются: используется csc.
   powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
 
   powershell -ExecutionPolicy Bypass -File .\build.ps1
-  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.2
+  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.2.0
+  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -Installer -OutputDir .\artifacts -Version 1.2.0
 
 Готовый файл появится в dist\RadioTray-Win11.exe. Ключ -Package создаст ZIP
 artifacts\RadioTray-Win11-<версия>-win64.zip. Готовый архив также доступен

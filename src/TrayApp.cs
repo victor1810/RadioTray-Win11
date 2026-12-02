@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +15,7 @@ namespace RadioTrayWin11
         private readonly ContextMenuStrip _menu;
         private readonly MpvPlayer _player;
         private readonly PopupForm _popup;
+        private readonly HotkeyWindow _hotkeys;
         private readonly Control _marshal;
         private readonly EventWaitHandle _showEvent;
         private readonly Thread _showThread;
@@ -27,6 +29,7 @@ namespace RadioTrayWin11
         private long _lastPopupHideTicks;
         private bool _exiting;
         private bool _downloading;
+        private bool _checkingUpdate;
 
         public TrayApp()
         {
@@ -52,6 +55,9 @@ namespace RadioTrayWin11
             _player.TitleChanged += delegate { Post(OnPlayerTitleChanged); };
             _player.VolumeChanged += delegate { Post(OnPlayerVolumeChanged); };
             _player.PlayerError += delegate(string message) { Post(delegate { OnPlayerError(message); }); };
+
+            _hotkeys = new HotkeyWindow();
+            _hotkeys.HotkeyPressed += delegate(string action) { Post(delegate { HandleHotkey(action); }); };
 
             _tray = new NotifyIcon();
             _menu = new ContextMenuStrip();
@@ -87,6 +93,8 @@ namespace RadioTrayWin11
             }
 
             ApplyAutostart(_settings.StartWithWindows);
+            ApplyHotkeys();
+            ScheduleUpdateCheck();
 
             if (_settings.FirstRun)
             {
@@ -468,6 +476,11 @@ namespace RadioTrayWin11
             _settings.Normalize();
             _settings.Save();
             ApplyAutostart(_settings.StartWithWindows);
+            ApplyHotkeys();
+            if (_settings.CheckForUpdates)
+            {
+                ScheduleUpdateCheck();
+            }
 
             Station current = _settings.FindByUrl(_player.CurrentUrl);
             if (current != null)
@@ -538,6 +551,10 @@ namespace RadioTrayWin11
             ToolStripMenuItem open = new ToolStripMenuItem("Открыть панель");
             open.Click += delegate { ShowPopup(); };
             _menu.Items.Add(open);
+
+            ToolStripMenuItem checkUpdate = new ToolStripMenuItem("Проверить обновления…");
+            checkUpdate.Click += delegate { CheckForUpdates(true); };
+            _menu.Items.Add(checkUpdate);
             _menu.Items.Add(new ToolStripSeparator());
 
             string stationName = CurrentStationName;
@@ -779,6 +796,125 @@ namespace RadioTrayWin11
             _saveTimer.Start();
         }
 
+        private void HandleHotkey(string action)
+        {
+            switch (action)
+            {
+                case "playpause":
+                    TogglePlayPause();
+                    break;
+                case "stop":
+                    StopPlayback();
+                    break;
+                case "volup":
+                    AdjustVolume(_settings.VolumeStep);
+                    break;
+                case "voldown":
+                    AdjustVolume(-_settings.VolumeStep);
+                    break;
+                case "show":
+                    ShowPopup();
+                    break;
+            }
+        }
+
+        private void ApplyHotkeys()
+        {
+            if (_hotkeys == null)
+            {
+                return;
+            }
+            try
+            {
+                var failed = _hotkeys.Apply(_settings);
+                if (failed != null && failed.Count > 0)
+                {
+                    Log.Write("Не удалось зарегистрировать горячие клавиши: " + string.Join("; ", failed.ToArray()));
+                    ShowBalloon(AppInfo.Name, "Некоторые горячие клавиши не зарегистрированы:\n" + string.Join("\n", failed.ToArray()), ToolTipIcon.Warning, 5000);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Ошибка горячих клавиш: " + ex);
+            }
+        }
+
+        private void ScheduleUpdateCheck()
+        {
+            if (!_settings.CheckForUpdates || _checkingUpdate)
+            {
+                return;
+            }
+            System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
+            t.Interval = 4000;
+            t.Tick += delegate
+            {
+                t.Stop();
+                t.Dispose();
+                CheckForUpdates(false);
+            };
+            t.Start();
+        }
+
+        public void CheckForUpdates(bool manual)
+        {
+            if (_checkingUpdate)
+            {
+                if (manual)
+                {
+                    ShowBalloon(AppInfo.Name, "Проверка обновлений уже выполняется.", ToolTipIcon.Info, 2500);
+                }
+                return;
+            }
+            _checkingUpdate = true;
+            Task.Factory.StartNew(delegate { return UpdateChecker.Check(); }).ContinueWith(delegate(Task<UpdateInfo> completed)
+            {
+                Post(delegate
+                {
+                    _checkingUpdate = false;
+                    if (completed.IsFaulted)
+                    {
+                        Exception err = completed.Exception == null ? new Exception("Неизвестная ошибка") : completed.Exception.GetBaseException();
+                        Log.Write("Ошибка проверки обновлений: " + err);
+                        if (manual)
+                        {
+                            MessageBox.Show("Не удалось проверить обновления.\n\n" + err.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                        return;
+                    }
+
+                    UpdateInfo info = completed.Result;
+                    if (info == null)
+                    {
+                        if (manual)
+                        {
+                            MessageBox.Show("Установлена актуальная версия " + Application.ProductVersion + ".", AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        return;
+                    }
+
+                    DialogResult r = MessageBox.Show(
+                        "Доступна новая версия " + info.Version + ".\nТекущая версия: " + Application.ProductVersion + ".\n\nОткрыть страницу релиза?",
+                        AppInfo.Name + " — обновление",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Information);
+                    if (r == DialogResult.Yes)
+                    {
+                        try
+                        {
+                            ProcessStartInfo psi = new ProcessStartInfo(info.Url);
+                            psi.UseShellExecute = true;
+                            Process.Start(psi);
+                        }
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show("Не удалось открыть ссылку: " + ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                    }
+                });
+            });
+        }
+
         private void Post(Action action)
         {
             if (_exiting)
@@ -824,6 +960,10 @@ namespace RadioTrayWin11
             }
 
             _tray.Visible = false;
+            if (_hotkeys != null)
+            {
+                try { _hotkeys.Dispose(); } catch { }
+            }
             _player.Dispose();
 
             if (_showEvent != null)

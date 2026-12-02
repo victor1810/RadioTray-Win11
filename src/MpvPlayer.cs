@@ -729,6 +729,28 @@ namespace RadioTrayWin11
                 return;
             }
             _running = false;
+            bool shouldRestart = _autoReconnect && !string.IsNullOrEmpty(_currentUrl);
+            if (shouldRestart)
+            {
+                Log.Write("mpv завершился неожиданно, пробую перезапуск...");
+                SetState(PlaybackState.Loading);
+                try
+                {
+                    if (_reconnectTimer != null) { _reconnectTimer.Dispose(); }
+                }
+                catch { }
+                _reconnectTimer = new Timer(delegate
+                {
+                    if (_disposing || !_autoReconnect || string.IsNullOrEmpty(_currentUrl)) return;
+                    if (EnsureStarted())
+                    {
+                        SendCommand("set_property", "volume", _volume);
+                        SendCommand("set_property", "mute", _muted);
+                        ReloadCurrentUrl();
+                    }
+                }, null, 1500, Timeout.Infinite);
+                return;
+            }
             SetState(PlaybackState.Stopped);
             RaiseError("Плеер mpv неожиданно завершился. При следующем включении он будет запущен снова.");
         }

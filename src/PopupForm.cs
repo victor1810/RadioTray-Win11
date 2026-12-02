@@ -46,6 +46,7 @@ namespace RadioTrayWin11
             KeyPreview = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            this.MouseWheel += PopupMouseWheel;
 
             TableLayoutPanel root = new TableLayoutPanel();
             root.Dock = DockStyle.Fill;
@@ -71,8 +72,9 @@ namespace RadioTrayWin11
             _tips.AutomaticDelay = 350;
             _tips.ReshowDelay = 100;
             _tips.SetToolTip(_stopButton, "Остановить");
-            _tips.SetToolTip(_copyButton, "Скопировать название песни");
+            _tips.SetToolTip(_copyButton, "Скопировать название песни (Ctrl+C)");
             _tips.SetToolTip(_downloadButton, "Скачать текущую песню (yt-dlp)");
+            _tips.SetToolTip(_muteButton, "Звук вкл/выкл (Ctrl+M)");
 
             _stationMenu = new ContextMenuStrip();
             ToolStripMenuItem playItem = new ToolStripMenuItem("Включить");
@@ -298,6 +300,14 @@ namespace RadioTrayWin11
             _app.ShowSettings(searchTab);
         }
 
+        private void PopupMouseWheel(object sender, MouseEventArgs e)
+        {
+            if (_volumeBar == null) return;
+            int step = _app.Settings.VolumeStep;
+            int delta = e.Delta > 0 ? step : -step;
+            _app.AdjustVolume(delta);
+        }
+
         private void PlaySelectedStation()
         {
             Station st = _list.SelectedItem as Station;
@@ -504,9 +514,29 @@ namespace RadioTrayWin11
                 Hide();
                 return true;
             }
-            if (keyData == Keys.Space && _list.Focused == false)
+            if (keyData == Keys.Space && !_list.Focused)
             {
                 _app.TogglePlayPause();
+                return true;
+            }
+            if (keyData == (Keys.Control | Keys.Up))
+            {
+                _app.AdjustVolume(_app.Settings.VolumeStep);
+                return true;
+            }
+            if (keyData == (Keys.Control | Keys.Down))
+            {
+                _app.AdjustVolume(-_app.Settings.VolumeStep);
+                return true;
+            }
+            if (keyData == (Keys.Control | Keys.M))
+            {
+                _app.ToggleMute();
+                return true;
+            }
+            if (keyData == (Keys.Control | Keys.C))
+            {
+                _app.CopyCurrentTitle();
                 return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);

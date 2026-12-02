@@ -9,15 +9,17 @@
 # Использование:
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
-#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.1.2
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.2.0
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -Installer -OutputDir .\artifacts -Version 1.2.0
 #
 # -Package дополнительно собирает ZIP-комплект в $OutputDir
 # (по умолчанию C:\Users\Public\RadioTray-Win11).
 
 param(
     [switch]$Package,
+    [switch]$Installer,
     [string]$OutputDir = "C:\Users\Public\RadioTray-Win11",
-    [string]$Version = "1.1.2"
+    [string]$Version = "1.2.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -102,4 +104,30 @@ if ($Package) {
 
     Write-Host "Комплект: $target"
     Write-Host "Архив:   $zip"
+}
+
+if ($Installer) {
+    $isccCandidates = @(
+        (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
+        (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe")
+    )
+    $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $iscc) {
+        Write-Warning "Inno Setup 6 (ISCC.exe) не найден. Установщик не собран; ZIP уже готов."
+    }
+    else {
+        $iss = Join-Path $root "installer\RadioTray-Win11.iss"
+        if (-not (Test-Path $iss)) {
+            throw "Не найден скрипт установщика: $iss"
+        }
+        New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+        & $iscc "/DAppVersion=$Version" "/O$OutputDir" $iss
+        if ($LASTEXITCODE -ne 0) {
+            throw "Сборка установщика не удалась (код $LASTEXITCODE)."
+        }
+        $setup = Join-Path $OutputDir "RadioTray-Win11-$Version-setup-win64.exe"
+        if (Test-Path $setup) {
+            Write-Host "Установщик: $setup"
+        }
+    }
 }

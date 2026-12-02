@@ -4,6 +4,19 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии следуют [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [1.2.0] — 2026-12-02
+
+### Added
+
+- Проверка обновлений: автоматическая при запуске (можно отключить) и ручная из меню трея, с переходом на страницу GitHub Release.
+- Глобальные горячие клавиши (играть/пауза, стоп, громче/тише, показать панель) с настройкой комбинаций; локальные горячие клавиши в панели и управление громкостью колесом мыши.
+- Установщик Windows (Inno Setup) собирается в CI и публикуется в Release вместе с ZIP; `build.ps1` получил флаг `-Installer`.
+- Индикатор состояния в иконке трея (играет/пауза/загрузка/ошибка).
+
+### Fixed
+
+- При неожиданном завершении mpv во время активного воспроизведения выполняется автоматический перезапуск и переподключение к потоку.
+- Кодировка `build.ps1` стабилизирована (UTF-8 BOM) для надёжного запуска в Windows PowerShell 5.1.
 ## [1.1.2] — 2026-12-01
 
 ### Added
@@ -57,6 +70,7 @@
 - `README.md`, `README.txt`, `app.manifest`, `.gitignore`.
 - Публичный репозиторий `victor1810/RadioTray-Win11`.
 
+[1.2.0]: https://github.com/victor1810/RadioTray-Win11/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/victor1810/RadioTray-Win11/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/victor1810/RadioTray-Win11/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/victor1810/RadioTray-Win11/compare/v1.0.0...v1.1.0

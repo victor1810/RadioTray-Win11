@@ -46,6 +46,13 @@ namespace RadioTrayWin11
         public string YtDlpPath { get; set; }
         public string DownloadDir { get; set; }
         public bool FirstRun { get; set; }
+        public bool CheckForUpdates { get; set; }
+        public bool GlobalHotkeysEnabled { get; set; }
+        public string HotkeyPlayPause { get; set; }
+        public string HotkeyStop { get; set; }
+        public string HotkeyVolumeUp { get; set; }
+        public string HotkeyVolumeDown { get; set; }
+        public string HotkeyShowPopup { get; set; }
 
         public AppSettings()
         {
@@ -63,6 +70,13 @@ namespace RadioTrayWin11
             YtDlpPath = "yt-dlp";
             DownloadDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Radio");
             FirstRun = true;
+            CheckForUpdates = true;
+            GlobalHotkeysEnabled = false;
+            HotkeyPlayPause = "Ctrl+Alt+P";
+            HotkeyStop = "Ctrl+Alt+S";
+            HotkeyVolumeUp = "Ctrl+Alt+Up";
+            HotkeyVolumeDown = "Ctrl+Alt+Down";
+            HotkeyShowPopup = "Ctrl+Alt+R";
         }
 
         public static List<Station> CreateDefaultStations()
@@ -253,6 +267,34 @@ namespace RadioTrayWin11
                 DownloadDir = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Radio");
             }
+            // Старые settings.json не содержат новых полей: включаем проверку обновлений по умолчанию.
+            bool oldSettings = string.IsNullOrEmpty(HotkeyPlayPause) && string.IsNullOrEmpty(HotkeyStop)
+                && string.IsNullOrEmpty(HotkeyVolumeUp) && string.IsNullOrEmpty(HotkeyVolumeDown)
+                && string.IsNullOrEmpty(HotkeyShowPopup);
+            if (oldSettings)
+            {
+                CheckForUpdates = true;
+            }
+            if (string.IsNullOrEmpty(HotkeyPlayPause))
+            {
+                HotkeyPlayPause = "Ctrl+Alt+P";
+            }
+            if (string.IsNullOrEmpty(HotkeyStop))
+            {
+                HotkeyStop = "Ctrl+Alt+S";
+            }
+            if (string.IsNullOrEmpty(HotkeyVolumeUp))
+            {
+                HotkeyVolumeUp = "Ctrl+Alt+Up";
+            }
+            if (string.IsNullOrEmpty(HotkeyVolumeDown))
+            {
+                HotkeyVolumeDown = "Ctrl+Alt+Down";
+            }
+            if (string.IsNullOrEmpty(HotkeyShowPopup))
+            {
+                HotkeyShowPopup = "Ctrl+Alt+R";
+            }
         }
 
         public void Save()
@@ -301,6 +343,13 @@ namespace RadioTrayWin11
             c.YtDlpPath = YtDlpPath;
             c.DownloadDir = DownloadDir;
             c.FirstRun = FirstRun;
+            c.CheckForUpdates = CheckForUpdates;
+            c.GlobalHotkeysEnabled = GlobalHotkeysEnabled;
+            c.HotkeyPlayPause = HotkeyPlayPause;
+            c.HotkeyStop = HotkeyStop;
+            c.HotkeyVolumeUp = HotkeyVolumeUp;
+            c.HotkeyVolumeDown = HotkeyVolumeDown;
+            c.HotkeyShowPopup = HotkeyShowPopup;
             return c;
         }
 

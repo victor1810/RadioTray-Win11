@@ -24,6 +24,13 @@ namespace RadioTrayWin11
         private CheckBox _notifyTrack;
         private CheckBox _startWithWindows;
         private CheckBox _autoPlay;
+        private CheckBox _checkUpdates;
+        private CheckBox _globalHotkeys;
+        private TextBox _hkPlayPause;
+        private TextBox _hkStop;
+        private TextBox _hkVolUp;
+        private TextBox _hkVolDown;
+        private TextBox _hkShow;
         private TextBox _ytDlpPath;
         private TextBox _downloadDir;
         private Label _ytStatus;
@@ -65,6 +72,12 @@ namespace RadioTrayWin11
             behaviorPage.AutoScroll = true;
             BuildBehaviorPage(behaviorPage);
             _tabs.TabPages.Add(behaviorPage);
+
+            TabPage hotkeysPage = new TabPage("Горячие клавиши");
+            hotkeysPage.Padding = new Padding(12);
+            hotkeysPage.AutoScroll = true;
+            BuildHotkeysPage(hotkeysPage);
+            _tabs.TabPages.Add(hotkeysPage);
 
             TabPage youtubePage = new TabPage("YouTube");
             youtubePage.Padding = new Padding(12);
@@ -385,8 +398,14 @@ namespace RadioTrayWin11
             _notifyTrack.AutoSize = true;
             _notifyTrack.Checked = _draft.NotifyOnTrackChange;
 
+            _checkUpdates = new CheckBox();
+            _checkUpdates.Text = "Проверять обновления при запуске";
+            _checkUpdates.AutoSize = true;
+            _checkUpdates.Checked = _draft.CheckForUpdates;
+
             interfaceLayout.Controls.Add(_showStation);
             interfaceLayout.Controls.Add(_notifyTrack);
+            interfaceLayout.Controls.Add(_checkUpdates);
             interfaceGroup.Controls.Add(interfaceLayout);
 
             GroupBox startupGroup = new GroupBox();
@@ -419,6 +438,55 @@ namespace RadioTrayWin11
             root.Controls.Add(interfaceGroup, 0, 1);
             root.Controls.Add(startupGroup, 0, 2);
             page.Controls.Add(root);
+        }
+
+        private void BuildHotkeysPage(TabPage page)
+        {
+            TableLayoutPanel root = new TableLayoutPanel();
+            root.Dock = DockStyle.Top;
+            root.AutoSize = true;
+            root.ColumnCount = 2;
+            root.RowCount = 7;
+            root.Padding = new Padding(0);
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+            _globalHotkeys = new CheckBox();
+            _globalHotkeys.Text = "Включить глобальные горячие клавиши (работают даже когда окно свёрнуто)";
+            _globalHotkeys.AutoSize = true;
+            _globalHotkeys.Checked = _draft.GlobalHotkeysEnabled;
+            root.Controls.Add(_globalHotkeys, 0, 0);
+            root.SetColumnSpan(_globalHotkeys, 2);
+
+            Label hint = new Label();
+            hint.AutoSize = true;
+            hint.ForeColor = SystemColors.GrayText;
+            hint.Text = "Формат: Ctrl+Alt+P, Ctrl+Alt+Up и т.п. Горячие клавиши применяются после сохранения.";
+            hint.Margin = new Padding(0, 0, 0, 8);
+            root.Controls.Add(hint, 0, 1);
+            root.SetColumnSpan(hint, 2);
+
+            _hkPlayPause = AddHotkeyRow(root, 2, "Играть/пауза:", _draft.HotkeyPlayPause);
+            _hkStop = AddHotkeyRow(root, 3, "Стоп:", _draft.HotkeyStop);
+            _hkVolUp = AddHotkeyRow(root, 4, "Громче:", _draft.HotkeyVolumeUp);
+            _hkVolDown = AddHotkeyRow(root, 5, "Тише:", _draft.HotkeyVolumeDown);
+            _hkShow = AddHotkeyRow(root, 6, "Показать панель:", _draft.HotkeyShowPopup);
+
+            page.Controls.Add(root);
+        }
+
+        private TextBox AddHotkeyRow(TableLayoutPanel root, int row, string labelText, string value)
+        {
+            Label label = new Label();
+            label.Text = labelText;
+            label.AutoSize = true;
+            label.Anchor = AnchorStyles.Left;
+            TextBox box = new TextBox();
+            box.Text = value;
+            box.Width = 180;
+            root.Controls.Add(label, 0, row);
+            root.Controls.Add(box, 1, row);
+            return box;
         }
 
         private void BuildYoutubePage(TabPage page)
@@ -826,8 +894,15 @@ namespace RadioTrayWin11
             _draft.VolumeStep = (int)_volumeStep.Value;
             _draft.ShowStationInTooltip = _showStation.Checked;
             _draft.NotifyOnTrackChange = _notifyTrack.Checked;
+            _draft.CheckForUpdates = _checkUpdates.Checked;
             _draft.StartWithWindows = _startWithWindows.Checked;
             _draft.AutoPlayLastStation = _autoPlay.Checked;
+            _draft.GlobalHotkeysEnabled = _globalHotkeys.Checked;
+            _draft.HotkeyPlayPause = _hkPlayPause.Text.Trim();
+            _draft.HotkeyStop = _hkStop.Text.Trim();
+            _draft.HotkeyVolumeUp = _hkVolUp.Text.Trim();
+            _draft.HotkeyVolumeDown = _hkVolDown.Text.Trim();
+            _draft.HotkeyShowPopup = _hkShow.Text.Trim();
             _draft.YtDlpPath = _ytDlpPath.Text.Trim();
             _draft.DownloadDir = _downloadDir.Text.Trim();
             if (_draft.YtDlpPath.Length == 0)
