@@ -45,6 +45,8 @@ namespace RadioTrayWin11
         public int VolumeStep { get; set; }
         public string YtDlpPath { get; set; }
         public string DownloadDir { get; set; }
+        public string ProxyUrl { get; set; }
+        public string SearchSource { get; set; }
         public bool FirstRun { get; set; }
         public bool CheckForUpdates { get; set; }
         public bool GlobalHotkeysEnabled { get; set; }
@@ -53,6 +55,7 @@ namespace RadioTrayWin11
         public string HotkeyVolumeUp { get; set; }
         public string HotkeyVolumeDown { get; set; }
         public string HotkeyShowPopup { get; set; }
+        public string ThemeMode { get; set; }
 
         public AppSettings()
         {
@@ -69,6 +72,8 @@ namespace RadioTrayWin11
             VolumeStep = 5;
             YtDlpPath = "yt-dlp";
             DownloadDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Radio");
+            ProxyUrl = "";
+            SearchSource = "youtube";
             FirstRun = true;
             CheckForUpdates = true;
             GlobalHotkeysEnabled = false;
@@ -77,6 +82,7 @@ namespace RadioTrayWin11
             HotkeyVolumeUp = "Ctrl+Alt+Up";
             HotkeyVolumeDown = "Ctrl+Alt+Down";
             HotkeyShowPopup = "Ctrl+Alt+R";
+            ThemeMode = "system";
         }
 
         public static List<Station> CreateDefaultStations()
@@ -267,6 +273,19 @@ namespace RadioTrayWin11
                 DownloadDir = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Radio");
             }
+            if (ProxyUrl == null)
+            {
+                ProxyUrl = "";
+            }
+            if (string.IsNullOrEmpty(SearchSource))
+            {
+                SearchSource = "youtube";
+            }
+            string source = SearchSource.ToLowerInvariant();
+            if (source != "youtube" && source != "rutube")
+            {
+                SearchSource = "youtube";
+            }
             // Старые settings.json не содержат новых полей: включаем проверку обновлений по умолчанию.
             bool oldSettings = string.IsNullOrEmpty(HotkeyPlayPause) && string.IsNullOrEmpty(HotkeyStop)
                 && string.IsNullOrEmpty(HotkeyVolumeUp) && string.IsNullOrEmpty(HotkeyVolumeDown)
@@ -294,6 +313,15 @@ namespace RadioTrayWin11
             if (string.IsNullOrEmpty(HotkeyShowPopup))
             {
                 HotkeyShowPopup = "Ctrl+Alt+R";
+            }
+            if (string.IsNullOrEmpty(ThemeMode))
+            {
+                ThemeMode = "system";
+            }
+            string tm = ThemeMode.ToLowerInvariant();
+            if (tm != "system" && tm != "dark" && tm != "light")
+            {
+                ThemeMode = "system";
             }
         }
 
@@ -342,6 +370,8 @@ namespace RadioTrayWin11
             c.VolumeStep = VolumeStep;
             c.YtDlpPath = YtDlpPath;
             c.DownloadDir = DownloadDir;
+            c.ProxyUrl = ProxyUrl;
+            c.SearchSource = SearchSource;
             c.FirstRun = FirstRun;
             c.CheckForUpdates = CheckForUpdates;
             c.GlobalHotkeysEnabled = GlobalHotkeysEnabled;
@@ -350,6 +380,7 @@ namespace RadioTrayWin11
             c.HotkeyVolumeUp = HotkeyVolumeUp;
             c.HotkeyVolumeDown = HotkeyVolumeDown;
             c.HotkeyShowPopup = HotkeyShowPopup;
+            c.ThemeMode = ThemeMode;
             return c;
         }
 

@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,6 +16,7 @@ namespace RadioTrayWin11
     {
         private readonly NotifyIcon _tray;
         private readonly ContextMenuStrip _menu;
+        private readonly ToolStripProfessionalRenderer _menuRenderer;
         private readonly MpvPlayer _player;
         private readonly PopupForm _popup;
         private readonly HotkeyWindow _hotkeys;
@@ -26,10 +30,13 @@ namespace RadioTrayWin11
         private Icon _trayIcon;
         private string _currentStationName = "";
         private string _lastNotifiedTitle = "";
-        private long _lastPopupHideTicks;
+        private int _lastPopupHideTicks = Environment.TickCount - 10000;
         private bool _exiting;
         private bool _downloading;
+        private bool _recording;
         private bool _checkingUpdate;
+        private Process _recordProcess;
+        private string _recordPath;
 
         public TrayApp()
         {
@@ -38,6 +45,7 @@ namespace RadioTrayWin11
             {
                 _settings.Stations = AppSettings.CreateDefaultStations();
             }
+            Ui.Apply(_settings.ThemeMode);
 
             _marshal = new Control();
             IntPtr unused = _marshal.Handle;
@@ -61,9 +69,14 @@ namespace RadioTrayWin11
 
             _tray = new NotifyIcon();
             _menu = new ContextMenuStrip();
+            _menuRenderer = new ThemedMenuRenderer();
+            _menu.Renderer = _menuRenderer;
+            _menu.HandleCreated += delegate { Ui.ApplyDarkWindow(_menu.Handle); };
+
             _menu.Opening += delegate { RebuildMenu(); };
-            _tray.ContextMenuStrip = _menu;
-            _tray.MouseClick += TrayMouseClick;
+            // Do not assign ContextMenuStrip: on Win11 it can swallow left clicks
+            // and make right-click menu require an extra click to dismiss/show.
+            _tray.MouseUp += TrayMouseUp;
             _tray.BalloonTipClicked += delegate { ShowPopup(); };
 
             _popup = new PopupForm(this);
@@ -74,6 +87,7 @@ namespace RadioTrayWin11
                     _lastPopupHideTicks = Environment.TickCount;
                 }
             };
+            Ui.ThemeChanged += delegate { Post(delegate { ApplyThemeToWindows(); }); };
 
             UpdateTrayIcon();
             UpdateTrayText();
@@ -202,20 +216,19 @@ namespace RadioTrayWin11
             }
         }
 
-        private void TrayMouseClick(object sender, MouseEventArgs e)
+        private int _lastTrayLeftClickTicks;
+
+        private void TrayMouseUp(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
             {
-                if (_popup.Visible)
-                {
-                    _popup.Hide();
-                    return;
-                }
-                if (Environment.TickCount - _lastPopupHideTicks < 220)
-                {
-                    return;
-                }
-                ShowPopup();
+                Log.Write("Tray MouseUp Left");
+                QueueTrayLeftClick();
+            }
+            else if (e.Button == MouseButtons.Right)
+            {
+                Log.Write("Tray MouseUp Right");
+                ShowContextMenu();
             }
             else if (e.Button == MouseButtons.Middle)
             {
@@ -223,29 +236,182 @@ namespace RadioTrayWin11
             }
         }
 
+        private void ShowContextMenu()
+        {
+            try
+            {
+                RebuildMenu();
+                ClaimForeground();
+                // Show() requires foreground window to dismiss on click-away.
+                if (_marshal != null && _marshal.IsHandleCreated)
+                {
+                    SetForegroundWindow(_marshal.Handle);
+                }
+                _menu.Show(Cursor.Position);
+                if (_marshal != null && _marshal.IsHandleCreated)
+                {
+                    PostMessage(_marshal.Handle, WM_NULL, IntPtr.Zero, IntPtr.Zero);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Ошибка показа контекстного меню: " + ex);
+            }
+        }
+
+        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+        private const uint WM_NULL = 0x0000;
+
+        private void QueueTrayLeftClick()
+        {
+            int now = Environment.TickCount;
+            int diff = unchecked(now - _lastTrayLeftClickTicks);
+            Log.Write("QueueTrayLeftClick now=" + now + " last=" + _lastTrayLeftClickTicks + " diff=" + diff);
+            if (diff >= 0 && diff < 350)
+            {
+                Log.Write("QueueTrayLeftClick dedup");
+                return;
+            }
+            _lastTrayLeftClickTicks = now;
+            ClaimForeground();
+            // Вызываем напрямую - Post теряет контекст foreground-права от трея.
+            try
+            {
+                HandleTrayLeftClick();
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Ошибка обработки клика по трею: " + ex);
+            }
+        }
+
+        private void ClaimForeground()
+        {
+            try
+            {
+                AllowSetForegroundWindow(ASFW_ANY);
+                keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+                keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                if (_marshal != null && _marshal.IsHandleCreated)
+                {
+                    SetForegroundWindow(_marshal.Handle);
+                }
+            }
+            catch { }
+        }
+
+        // Wrap-safe: TickCount is a signed 32-bit value that wraps every ~49.7 days.
+        private static int ElapsedMs(int since)
+        {
+            return unchecked(Environment.TickCount - since);
+        }
+
+        private void HandleTrayLeftClick()
+        {
+            Log.Write("Tray left click, popup.Visible=" + _popup.Visible);
+            int sinceHide = ElapsedMs(_lastPopupHideTicks);
+            if (_popup.Visible)
+            {
+                if (sinceHide >= 0 && sinceHide < 2000)
+                {
+                    Log.Write("Popup visible but recently shown/hidden (" + sinceHide + "ms), forcing foreground");
+                    ShowPopup();
+                    return;
+                }
+                Log.Write("Hiding popup");
+                _popup.Hide();
+                return;
+            }
+            if (sinceHide >= 0 && sinceHide < 220)
+            {
+                Log.Write("Ignoring click, too soon after hide (" + sinceHide + "ms)");
+                return;
+            }
+            ShowPopup();
+        }
+
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr processId);
+        [DllImport("user32.dll")] private static extern uint GetCurrentThreadId();
+        [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+        [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int dwProcessId);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")] private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+        private const int SW_SHOW = 5;
+        private const int SW_RESTORE = 9;
+        private const int ASFW_ANY = -1;
+        private const byte VK_MENU = 0x12;
+        private const uint KEYEVENTF_KEYUP = 0x0002;
+        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_SHOWWINDOW = 0x0040;
+
         public void ShowPopup()
         {
             if (_exiting)
             {
                 return;
             }
+            Log.Write("ShowPopup, visible=" + _popup.Visible);
             if (_popup.Visible)
             {
+                ForceForeground(_popup.Handle);
                 _popup.BringToFront();
-                _popup.Activate();
+                try { _popup.Activate(); } catch { }
                 return;
             }
 
             _popup.RefreshAll();
             PositionPopup();
             _popup.Show();
-            _popup.BringToFront();
+            ForceForeground(_popup.Handle);
             try
             {
                 _popup.Activate();
+                _popup.BringToFront();
             }
             catch
             {
+            }
+            Log.Write("ShowPopup done, visible=" + _popup.Visible);
+        }
+
+        private static void ForceForeground(IntPtr handle)
+        {
+            if (handle == IntPtr.Zero)
+            {
+                return;
+            }
+            try
+            {
+                keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+                keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+
+                IntPtr fg = GetForegroundWindow();
+                uint fgThread = GetWindowThreadProcessId(fg, IntPtr.Zero);
+                uint curThread = GetCurrentThreadId();
+                AllowSetForegroundWindow(ASFW_ANY);
+                if (fgThread != 0 && fgThread != curThread)
+                {
+                    AttachThreadInput(fgThread, curThread, true);
+                    SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+                    ShowWindow(handle, SW_SHOW);
+                    SetForegroundWindow(handle);
+                    AttachThreadInput(fgThread, curThread, false);
+                }
+                else
+                {
+                    SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+                    ShowWindow(handle, SW_SHOW);
+                    SetForegroundWindow(handle);
+                }
+            }
+            catch
+            {
+                try { SetForegroundWindow(handle); } catch { }
             }
         }
 
@@ -345,6 +511,206 @@ namespace RadioTrayWin11
             _popup.RefreshPlayback();
         }
 
+        public bool IsRecording
+        {
+            get { return _recording; }
+        }
+
+        public string RecordPath
+        {
+            get { return _recordPath; }
+        }
+
+        public void ToggleRecording()
+        {
+            if (_recording)
+            {
+                StopRecording();
+            }
+            else
+            {
+                StartRecording();
+            }
+        }
+
+        private void StartRecording()
+        {
+            if (_recording)
+            {
+                return;
+            }
+            string url = _player.CurrentUrl;
+            if (string.IsNullOrEmpty(url) || !_player.IsActive)
+            {
+                ShowBalloon(AppInfo.Name, "Сначала включите станцию.", ToolTipIcon.Info, 3000);
+                return;
+            }
+
+            string ffmpeg = YtDlp.FindFfmpegExe();
+            if (string.IsNullOrEmpty(ffmpeg))
+            {
+                MessageBox.Show(
+                    "Для записи эфира нужен ffmpeg.\n\nСкачайте его в Настройки → Загрузка → «Скачать ffmpeg».",
+                    AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string dir = string.IsNullOrEmpty(_settings.DownloadDir) ? "." : _settings.DownloadDir;
+            try
+            {
+                Directory.CreateDirectory(dir);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось создать папку записи: " + ex.Message, AppInfo.Name,
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string station = SanitizeFilePart(CurrentStationName);
+            if (string.IsNullOrEmpty(station))
+            {
+                station = "Radio";
+            }
+            string name = station + " " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ".mp3";
+            string path = Path.Combine(dir, name);
+            string args = "-hide_banner -loglevel warning -y -i " + QuoteProcessArg(url) +
+                          " -vn -c:a libmp3lame -b:a 192k " + QuoteProcessArg(path);
+
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = ffmpeg;
+                psi.Arguments = args;
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardError = true;
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardInput = true;
+
+                Process proc = new Process();
+                proc.StartInfo = psi;
+                proc.EnableRaisingEvents = true;
+                proc.Exited += delegate { Post(delegate { OnRecordProcessExited(proc); }); };
+                proc.Start();
+                try { proc.BeginErrorReadLine(); } catch { }
+                try { proc.BeginOutputReadLine(); } catch { }
+
+                _recordProcess = proc;
+                _recordPath = path;
+                _recording = true;
+                Log.Write("Запись эфира начата: " + path);
+                ShowBalloon(AppInfo.Name, "Запись начата:\n" + path, ToolTipIcon.Info, 4000);
+                UpdateTrayIcon();
+                UpdateTrayText();
+                _popup.RefreshPlayback();
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Ошибка запуска записи: " + ex);
+                MessageBox.Show("Не удалось запустить запись: " + ex.Message, AppInfo.Name,
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void StopRecording()
+        {
+            StopRecordingInternal(!_exiting);
+        }
+
+        private void StopRecordingInternal(bool notify)
+        {
+            Process proc = _recordProcess;
+            _recordProcess = null;
+            _recording = false;
+            string path = _recordPath;
+            _recordPath = null;
+            if (!_exiting)
+            {
+                try { UpdateTrayIcon(); } catch { }
+                try { UpdateTrayText(); } catch { }
+                try { _popup.RefreshPlayback(); } catch { }
+            }
+            if (proc == null)
+            {
+                return;
+            }
+            try
+            {
+                if (!proc.HasExited)
+                {
+                    try
+                    {
+                        proc.StandardInput.WriteLine("q");
+                        proc.StandardInput.Flush();
+                        proc.StandardInput.Close();
+                    }
+                    catch { }
+                    if (!proc.WaitForExit(4000))
+                    {
+                        try { proc.Kill(); } catch { }
+                        try { proc.WaitForExit(2000); } catch { }
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                try { proc.Dispose(); } catch { }
+            }
+            Log.Write("Запись эфира остановлена: " + path);
+            if (notify && !_exiting)
+            {
+                ShowBalloon(AppInfo.Name, "Запись сохранена:\n" + path, ToolTipIcon.Info, 5000);
+            }
+        }
+
+        private void OnRecordProcessExited(Process proc)
+        {
+            if (!ReferenceEquals(proc, _recordProcess))
+            {
+                return;
+            }
+            _recordProcess = null;
+            bool wasRecording = _recording;
+            _recording = false;
+            string path = _recordPath;
+            _recordPath = null;
+            UpdateTrayIcon();
+            UpdateTrayText();
+            _popup.RefreshPlayback();
+            if (wasRecording)
+            {
+                Log.Write("ffmpeg записи завершился: " + path);
+                ShowBalloon(AppInfo.Name, "Запись завершена:\n" + path, ToolTipIcon.Info, 4000);
+            }
+        }
+
+        private static string QuoteProcessArg(string value)
+        {
+            if (value == null) return "\"\"";
+            return "\"" + value.Replace("\"", "\\\"") + "\"";
+        }
+
+        private static string SanitizeFilePart(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            char[] invalid = Path.GetInvalidFileNameChars();
+            StringBuilder sb = new StringBuilder(name.Length);
+            foreach (char c in name)
+            {
+                bool bad = false;
+                foreach (char i in invalid)
+                {
+                    if (c == i) { bad = true; break; }
+                }
+                sb.Append(bad ? '_' : c);
+            }
+            string result = sb.ToString().Trim().TrimEnd('.');
+            if (result.Length > 80) result = result.Substring(0, 80).Trim();
+            return result;
+        }
+
         public void CopyCurrentTitle()
         {
             string title = _player.CurrentTitle;
@@ -386,7 +752,7 @@ namespace RadioTrayWin11
 
             Task.Factory.StartNew(delegate
             {
-                return YtDlp.Download(ytDlp, title, directory);
+                return YtDlp.Download(ytDlp, title, directory, _settings.ProxyUrl, _settings.SearchSource, YtDlp.FindFfmpegLocation());
             }).ContinueWith(delegate(Task<string> completed)
             {
                 Post(delegate
@@ -400,16 +766,29 @@ namespace RadioTrayWin11
                         Log.Write("Ошибка загрузки с YouTube: " + error);
                         MessageBox.Show(
                             "Не удалось скачать песню.\n\n" + error.Message +
-                            "\n\nПроверьте, что yt-dlp установлен, а путь к нему указан в настройках " +
-                            AppInfo.Name + ".",
+                            "\n\nПроверьте, что yt-dlp установлен. Его можно скачать в " +
+                            "Настройки → Загрузка → «Скачать yt-dlp».",
                             AppInfo.Name,
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Warning);
                     }
                     else
                     {
-                        ShowBalloon(AppInfo.Name, "Песня сохранена в папку:\n" + directory,
-                            ToolTipIcon.Info, 5000);
+                        string saved = completed.Result;
+                        string text;
+                        if (!string.IsNullOrEmpty(saved))
+                        {
+                            text = "Сохранено:\n" + saved;
+                            if (!saved.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
+                            {
+                                text += "\n(ffmpeg не найден — файл без конвертации в mp3)";
+                            }
+                        }
+                        else
+                        {
+                            text = "Песня сохранена в папку:\n" + directory;
+                        }
+                        ShowBalloon(AppInfo.Name, text, ToolTipIcon.Info, 7000);
                     }
                 });
             });
@@ -475,6 +854,7 @@ namespace RadioTrayWin11
             _settings = updated;
             _settings.Normalize();
             _settings.Save();
+            Ui.Apply(_settings.ThemeMode);
             ApplyAutostart(_settings.StartWithWindows);
             ApplyHotkeys();
             if (_settings.CheckForUpdates)
@@ -488,10 +868,49 @@ namespace RadioTrayWin11
                 _currentStationName = current.Name;
             }
 
+            ApplyThemeToWindows();
             _popup.RefreshAll();
             UpdateTrayText();
             UpdateTrayIcon();
             Log.Write("Настройки сохранены");
+        }
+
+        private void ApplyThemeToWindows()
+        {
+            try
+            {
+                if (_menu != null && !_menu.IsDisposed)
+                {
+                    AttachMenuTheme(_menu);
+                }
+            }
+            catch { }
+            try
+            {
+                if (_popup != null && !_popup.IsDisposed)
+                {
+                    _popup.ApplyTheme();
+                }
+            }
+            catch { }
+            try
+            {
+                if (_settingsForm != null && !_settingsForm.IsDisposed)
+                {
+                    Ui.ApplyTheme(_settingsForm);
+                    _settingsForm.Invalidate(true);
+                }
+            }
+            catch { }
+            try
+            {
+                if (_aboutForm != null && !_aboutForm.IsDisposed)
+                {
+                    Ui.ApplyTheme(_aboutForm);
+                    _aboutForm.Invalidate(true);
+                }
+            }
+            catch { }
         }
 
         private void ApplyAutostart(bool enabled)
@@ -637,6 +1056,11 @@ namespace RadioTrayWin11
             download.Click += delegate { DownloadCurrentTitle(); };
             _menu.Items.Add(download);
 
+            ToolStripMenuItem record = new ToolStripMenuItem(_recording ? "Остановить запись эфира" : "Записать эфир…");
+            record.Enabled = _recording || _player.IsActive;
+            record.Click += delegate { ToggleRecording(); };
+            _menu.Items.Add(record);
+
             ToolStripMenuItem search = new ToolStripMenuItem("Поиск станций…");
             search.Click += delegate { ShowSettings(true); };
             _menu.Items.Add(search);
@@ -654,6 +1078,37 @@ namespace RadioTrayWin11
             ToolStripMenuItem exit = new ToolStripMenuItem("Выход");
             exit.Click += delegate { ExitApp(); };
             _menu.Items.Add(exit);
+
+            AttachMenuTheme(_menu);
+        }
+
+        private void AttachMenuTheme(ToolStrip menu)
+        {
+            menu.Renderer = _menuRenderer;
+            menu.BackColor = Ui.Surface;
+            menu.ForeColor = Ui.Text;
+            menu.Invalidate();
+            if (!object.ReferenceEquals(menu.Tag, _menuRenderer))
+            {
+                menu.Tag = _menuRenderer;
+                menu.HandleCreated += delegate(object sender, EventArgs e)
+                {
+                    Ui.ApplyDarkWindow(((ToolStrip) sender).Handle);
+                };
+            }
+            if (menu.IsHandleCreated)
+            {
+                Ui.ApplyDarkWindow(menu.Handle);
+            }
+
+            foreach (ToolStripItem item in menu.Items)
+            {
+                ToolStripDropDownItem drop = item as ToolStripDropDownItem;
+                if (drop != null && drop.DropDown != null)
+                {
+                    AttachMenuTheme(drop.DropDown);
+                }
+            }
         }
 
         private void ShowAbout()
@@ -731,7 +1186,7 @@ namespace RadioTrayWin11
 
         private void UpdateTrayIcon()
         {
-            Icon icon = IconFactory.CreateTrayIcon(_player.State);
+            Icon icon = IconFactory.CreateTrayIcon(_player.State, _recording);
             Icon old = _trayIcon;
             _tray.Icon = icon;
             _trayIcon = icon;
@@ -760,6 +1215,10 @@ namespace RadioTrayWin11
                 if (!string.IsNullOrEmpty(song))
                 {
                     text += "\n" + song;
+                }
+                if (_recording)
+                {
+                    text += "\n● Идёт запись эфира";
                 }
             }
             try
@@ -965,6 +1424,7 @@ namespace RadioTrayWin11
                 try { _hotkeys.Dispose(); } catch { }
             }
             _player.Dispose();
+            try { StopRecordingInternal(false); } catch { }
 
             if (_showEvent != null)
             {

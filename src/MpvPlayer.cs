@@ -146,13 +146,46 @@ namespace RadioTrayWin11
             }
             int slash = url.LastIndexOf('/');
             string name = slash >= 0 ? url.Substring(slash + 1) : url;
+            if (name.Length == 0)
+            {
+                return false;
+            }
             int dot = name.LastIndexOf('.');
             if (dot > 0)
             {
                 name = name.Substring(0, dot);
             }
-            return name.Length > 0 &&
-                   string.Equals(title, name, StringComparison.OrdinalIgnoreCase);
+            string fullName = slash >= 0 ? url.Substring(slash + 1) : url;
+            if (string.Equals(title, fullName, StringComparison.OrdinalIgnoreCase) ||
+                (name.Length > 0 && string.Equals(title, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+            // Название без пробелов с аудио/видео-расширением — это имя файла потока,
+            // а не песня (например, chocolate_nno_64.aac).
+            if (title.IndexOf(' ') < 0 && LooksLikeMediaFileName(title))
+            {
+                return true;
+            }
+            return false;
+        }
+
+        private static bool LooksLikeMediaFileName(string title)
+        {
+            string lower = title.ToLowerInvariant();
+            string[] extensions =
+            {
+                ".aac", ".aacp", ".mp3", ".m4a", ".mp4", ".ogg", ".oga", ".opus",
+                ".webm", ".flac", ".wav", ".m3u", ".m3u8", ".pls", ".asx", ".ts"
+            };
+            foreach (string ext in extensions)
+            {
+                if (lower.EndsWith(ext, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public string IcyName

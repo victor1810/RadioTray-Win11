@@ -11,12 +11,12 @@ namespace RadioTrayWin11
     {
         private readonly AppSettings _draft;
         private DataGridView _stationsGrid;
-        private TextBox _searchBox;
+        private ThemedTextBoxHost _searchBox;
         private DataGridView _searchGrid;
         private Label _searchStatus;
         private Button _searchButton;
         private Button _addButton;
-        private TabControl _tabs;
+        private ThemedTabControl _tabs;
         private CheckBox _keepVolume;
         private NumericUpDown _initialVolume;
         private NumericUpDown _volumeStep;
@@ -25,16 +25,21 @@ namespace RadioTrayWin11
         private CheckBox _startWithWindows;
         private CheckBox _autoPlay;
         private CheckBox _checkUpdates;
+        private ThemedComboBoxHost _themeMode;
         private CheckBox _globalHotkeys;
-        private TextBox _hkPlayPause;
-        private TextBox _hkStop;
-        private TextBox _hkVolUp;
-        private TextBox _hkVolDown;
-        private TextBox _hkShow;
-        private TextBox _ytDlpPath;
-        private TextBox _downloadDir;
+        private ThemedTextBoxHost _hkPlayPause;
+        private ThemedTextBoxHost _hkStop;
+        private ThemedTextBoxHost _hkVolUp;
+        private ThemedTextBoxHost _hkVolDown;
+        private ThemedTextBoxHost _hkShow;
+        private ThemedTextBoxHost _ytDlpPath;
+        private ThemedTextBoxHost _downloadDir;
+        private ThemedTextBoxHost _proxyUrl;
+        private ThemedComboBoxHost _searchSource;
         private Label _ytStatus;
         private Button _ytCheckButton;
+        private Button _ytDownloadButton;
+        private Button _ffmpegDownloadButton;
         private bool _searching;
         private bool _closing;
 
@@ -52,8 +57,9 @@ namespace RadioTrayWin11
             AutoScaleDimensions = new SizeF(96f, 96f);
             ShowInTaskbar = true;
             MaximizeBox = false;
+            Icon = IconFactory.CreateAppIcon();
 
-            _tabs = new TabControl();
+            _tabs = new ThemedTabControl();
             _tabs.Dock = DockStyle.Fill;
             _tabs.Padding = new Point(14, 6);
 
@@ -79,7 +85,7 @@ namespace RadioTrayWin11
             BuildHotkeysPage(hotkeysPage);
             _tabs.TabPages.Add(hotkeysPage);
 
-            TabPage youtubePage = new TabPage("YouTube");
+            TabPage youtubePage = new TabPage("Загрузка");
             youtubePage.Padding = new Padding(12);
             BuildYoutubePage(youtubePage);
             _tabs.TabPages.Add(youtubePage);
@@ -89,23 +95,29 @@ namespace RadioTrayWin11
             bottom.Height = 54;
             bottom.Padding = new Padding(0, 10, 12, 10);
 
-            Button save = new Button();
+            Button save = new ThemedButton();
             save.Text = "Сохранить";
             save.Size = new Size(108, 32);
-            save.Click += delegate { SaveAndClose(); };
+            save.Click += delegate { ApplyChanges(true); };
 
-            Button cancel = new Button();
+            Button apply = new ThemedButton();
+            apply.Text = "Применить";
+            apply.Size = new Size(108, 32);
+            apply.Click += delegate { ApplyChanges(false); };
+
+            Button cancel = new ThemedButton();
             cancel.Text = "Отмена";
             cancel.Size = new Size(96, 32);
             cancel.Click += delegate { Close(); };
 
             FlowLayoutPanel bottomButtons = new FlowLayoutPanel();
             bottomButtons.Dock = DockStyle.Right;
-            bottomButtons.Width = 228;
+            bottomButtons.Width = 342;
             bottomButtons.FlowDirection = FlowDirection.RightToLeft;
             bottomButtons.WrapContents = false;
             bottomButtons.Padding = new Padding(0);
             bottomButtons.Controls.Add(save);
+            bottomButtons.Controls.Add(apply);
             bottomButtons.Controls.Add(cancel);
             bottom.Controls.Add(bottomButtons);
 
@@ -114,6 +126,36 @@ namespace RadioTrayWin11
             AcceptButton = save;
             CancelButton = cancel;
             _tabs.SelectedIndex = openSearchTab ? 1 : 0;
+            Ui.AttachWindowTheme(this);
+            Ui.ApplyTheme(this);
+            Ui.ThemeChanged += OnThemeChanged;
+        }
+
+        private void OnThemeChanged()
+        {
+            if (IsDisposed || Disposing) return;
+            try
+            {
+                if (InvokeRequired) { BeginInvoke(new Action(delegate { Ui.ApplyTheme(this); Invalidate(true); })); }
+                else { Ui.ApplyTheme(this); Invalidate(true); }
+            }
+            catch { }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                try { Ui.ThemeChanged -= OnThemeChanged; } catch { }
+                try
+                {
+                    Icon icon = Icon;
+                    Icon = null;
+                    if (icon != null) icon.Dispose();
+                }
+                catch { }
+            }
+            base.Dispose(disposing);
         }
 
         public void SelectTab(int index)
@@ -143,27 +185,27 @@ namespace RadioTrayWin11
             flow.WrapContents = false;
             flow.Padding = new Padding(0, 8, 0, 0);
 
-            Button add = new Button();
+            Button add = new ThemedButton();
             add.Text = "Добавить";
             add.Size = new Size(96, 28);
             add.Click += delegate { AddStationRow(); };
 
-            Button remove = new Button();
+            Button remove = new ThemedButton();
             remove.Text = "Удалить";
             remove.Size = new Size(96, 28);
             remove.Click += delegate { RemoveStationRows(); };
 
-            Button up = new Button();
+            Button up = new ThemedButton();
             up.Text = "Вверх";
             up.Size = new Size(80, 28);
             up.Click += delegate { MoveStationRows(-1); };
 
-            Button down = new Button();
+            Button down = new ThemedButton();
             down.Text = "Вниз";
             down.Size = new Size(80, 28);
             down.Click += delegate { MoveStationRows(1); };
 
-            Button reset = new Button();
+            Button reset = new ThemedButton();
             reset.Text = "Сбросить к стандартным";
             reset.Size = new Size(180, 28);
             reset.Click += delegate { ResetStations(); };
@@ -175,7 +217,7 @@ namespace RadioTrayWin11
             flow.Controls.Add(reset);
             buttons.Controls.Add(flow);
 
-            _stationsGrid = new DataGridView();
+            _stationsGrid = new ThemedDataGridView();
             _stationsGrid.Dock = DockStyle.Fill;
             _stationsGrid.AllowUserToAddRows = false;
             _stationsGrid.AllowUserToDeleteRows = false;
@@ -230,11 +272,11 @@ namespace RadioTrayWin11
             label.AutoSize = true;
             label.Location = new Point(0, 12);
 
-            _searchBox = new TextBox();
+            _searchBox = new ThemedTextBoxHost();
             _searchBox.Location = new Point(124, 8);
             _searchBox.Width = 420;
             _searchBox.Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right;
-            _searchBox.KeyDown += delegate(object sender, KeyEventArgs e)
+            _searchBox.TextBox.KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.KeyCode == Keys.Enter)
                 {
@@ -243,7 +285,7 @@ namespace RadioTrayWin11
                 }
             };
 
-            _searchButton = new Button();
+            _searchButton = new ThemedButton();
             _searchButton.Text = "Найти";
             _searchButton.Size = new Size(90, 27);
             _searchButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -259,7 +301,7 @@ namespace RadioTrayWin11
                 _searchButton.Left = Math.Max(130, top.Width - 90);
             };
 
-            _searchGrid = new DataGridView();
+            _searchGrid = new ThemedDataGridView();
             _searchGrid.Dock = DockStyle.Fill;
             _searchGrid.ReadOnly = true;
             _searchGrid.AllowUserToAddRows = false;
@@ -291,7 +333,7 @@ namespace RadioTrayWin11
             _searchStatus.ForeColor = SystemColors.GrayText;
             _searchStatus.Text = "Введите название и нажмите «Найти».";
 
-            _addButton = new Button();
+            _addButton = new ThemedButton();
             _addButton.Text = "Добавить в мои станции";
             _addButton.Dock = DockStyle.Right;
             _addButton.Width = 196;
@@ -327,7 +369,7 @@ namespace RadioTrayWin11
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            GroupBox volumeGroup = new GroupBox();
+            GroupBox volumeGroup = new ThemedGroupBox();
             volumeGroup.Text = "Громкость";
             volumeGroup.AutoSize = true;
             volumeGroup.Dock = DockStyle.Fill;
@@ -376,7 +418,7 @@ namespace RadioTrayWin11
 
             volumeGroup.Controls.Add(volumeLayout);
 
-            GroupBox interfaceGroup = new GroupBox();
+            GroupBox interfaceGroup = new ThemedGroupBox();
             interfaceGroup.Text = "Интерфейс";
             interfaceGroup.AutoSize = true;
             interfaceGroup.Dock = DockStyle.Fill;
@@ -403,12 +445,34 @@ namespace RadioTrayWin11
             _checkUpdates.AutoSize = true;
             _checkUpdates.Checked = _draft.CheckForUpdates;
 
+            FlowLayoutPanel themeRow = new FlowLayoutPanel();
+            themeRow.AutoSize = true;
+            themeRow.FlowDirection = FlowDirection.LeftToRight;
+            themeRow.WrapContents = false;
+            themeRow.Margin = new Padding(0, 6, 0, 0);
+            Label themeLabel = new Label();
+            themeLabel.Text = "Тема:";
+            themeLabel.AutoSize = true;
+            themeLabel.TextAlign = ContentAlignment.MiddleLeft;
+            themeLabel.Padding = new Padding(0, 6, 6, 0);
+            _themeMode = new ThemedComboBoxHost();
+            _themeMode.DropDownStyle = ComboBoxStyle.DropDownList;
+            _themeMode.Width = 180;
+            _themeMode.Items.Add("Как в системе");
+            _themeMode.Items.Add("Тёмная");
+            _themeMode.Items.Add("Светлая");
+            string tm = (_draft.ThemeMode ?? "system").ToLowerInvariant();
+            _themeMode.SelectedIndex = tm == "dark" ? 1 : (tm == "light" ? 2 : 0);
+            themeRow.Controls.Add(themeLabel);
+            themeRow.Controls.Add(_themeMode);
+
             interfaceLayout.Controls.Add(_showStation);
             interfaceLayout.Controls.Add(_notifyTrack);
             interfaceLayout.Controls.Add(_checkUpdates);
+            interfaceLayout.Controls.Add(themeRow);
             interfaceGroup.Controls.Add(interfaceLayout);
 
-            GroupBox startupGroup = new GroupBox();
+            GroupBox startupGroup = new ThemedGroupBox();
             startupGroup.Text = "Запуск";
             startupGroup.AutoSize = true;
             startupGroup.Dock = DockStyle.Fill;
@@ -475,13 +539,13 @@ namespace RadioTrayWin11
             page.Controls.Add(root);
         }
 
-        private TextBox AddHotkeyRow(TableLayoutPanel root, int row, string labelText, string value)
+        private ThemedTextBoxHost AddHotkeyRow(TableLayoutPanel root, int row, string labelText, string value)
         {
             Label label = new Label();
             label.Text = labelText;
             label.AutoSize = true;
             label.Anchor = AnchorStyles.Left;
-            TextBox box = new TextBox();
+            ThemedTextBoxHost box = new ThemedTextBoxHost();
             box.Text = value;
             box.Width = 180;
             root.Controls.Add(label, 0, row);
@@ -495,7 +559,7 @@ namespace RadioTrayWin11
             root.Dock = DockStyle.Top;
             root.AutoSize = true;
             root.ColumnCount = 3;
-            root.RowCount = 5;
+            root.RowCount = 7;
             root.Padding = new Padding(0);
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -507,8 +571,9 @@ namespace RadioTrayWin11
             hint.Dock = DockStyle.Fill;
             hint.ForeColor = SystemColors.GrayText;
             hint.Text = "Кнопка «Скачать» в панели " + AppInfo.Name +
-                        " сохраняет текущую песню через yt-dlp. " +
-                        "Укажите путь к yt-dlp.exe, если программа не находится в PATH. " +
+                        " ищет текущую песню через yt-dlp. " +
+                        "YouTube в РФ часто недоступен — выберите источник Rutube. " +
+                        "Для записи эфира и конвертации в mp3 нужен ffmpeg. " +
                         "Соблюдайте авторские права.";
             root.Controls.Add(hint, 0, 0);
             root.SetColumnSpan(hint, 3);
@@ -517,10 +582,10 @@ namespace RadioTrayWin11
             ytLabel.Text = "Путь к yt-dlp:";
             ytLabel.AutoSize = true;
             ytLabel.Anchor = AnchorStyles.Left;
-            _ytDlpPath = new TextBox();
+            _ytDlpPath = new ThemedTextBoxHost();
             _ytDlpPath.Text = _draft.YtDlpPath;
             _ytDlpPath.Dock = DockStyle.Fill;
-            Button ytBrowse = new Button();
+            Button ytBrowse = new ThemedButton();
             ytBrowse.Text = "Обзор...";
             ytBrowse.Dock = DockStyle.Fill;
             ytBrowse.Click += delegate { BrowseYtDlp(); };
@@ -532,10 +597,10 @@ namespace RadioTrayWin11
             dirLabel.Text = "Папка загрузки:";
             dirLabel.AutoSize = true;
             dirLabel.Anchor = AnchorStyles.Left;
-            _downloadDir = new TextBox();
+            _downloadDir = new ThemedTextBoxHost();
             _downloadDir.Text = _draft.DownloadDir;
             _downloadDir.Dock = DockStyle.Fill;
-            Button dirBrowse = new Button();
+            Button dirBrowse = new ThemedButton();
             dirBrowse.Text = "Обзор...";
             dirBrowse.Dock = DockStyle.Fill;
             dirBrowse.Click += delegate { BrowseDownloadDir(); };
@@ -543,17 +608,61 @@ namespace RadioTrayWin11
             root.Controls.Add(_downloadDir, 1, 2);
             root.Controls.Add(dirBrowse, 2, 2);
 
-            _ytCheckButton = new Button();
+            Label proxyLabel = new Label();
+            proxyLabel.Text = "Прокси (http/socks5):";
+            proxyLabel.AutoSize = true;
+            proxyLabel.Anchor = AnchorStyles.Left;
+            _proxyUrl = new ThemedTextBoxHost();
+            _proxyUrl.Text = _draft.ProxyUrl;
+            _proxyUrl.Dock = DockStyle.Fill;
+            root.Controls.Add(proxyLabel, 0, 3);
+            root.Controls.Add(_proxyUrl, 1, 3);
+            root.SetColumnSpan(_proxyUrl, 2);
+
+            Label sourceLabel = new Label();
+            sourceLabel.Text = "Источник поиска:";
+            sourceLabel.AutoSize = true;
+            sourceLabel.Anchor = AnchorStyles.Left;
+            _searchSource = new ThemedComboBoxHost();
+            _searchSource.DropDownStyle = ComboBoxStyle.DropDownList;
+            _searchSource.Width = 220;
+            _searchSource.Items.Add("YouTube (нужен доступ)");
+            _searchSource.Items.Add("Rutube (работает в РФ)");
+            _searchSource.SelectedIndex = string.Equals(_draft.SearchSource, "rutube",
+                StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            root.Controls.Add(sourceLabel, 0, 4);
+            root.Controls.Add(_searchSource, 1, 4);
+
+            _ytCheckButton = new ThemedButton();
             _ytCheckButton.Text = "Проверить yt-dlp";
             _ytCheckButton.Size = new Size(150, 28);
             _ytCheckButton.Click += delegate { CheckYtDlp(); };
-            root.Controls.Add(_ytCheckButton, 1, 3);
+
+            _ytDownloadButton = new ThemedButton();
+            _ytDownloadButton.Text = "Скачать yt-dlp";
+            _ytDownloadButton.Size = new Size(150, 28);
+            _ytDownloadButton.Click += delegate { DownloadYtDlp(); };
+
+            _ffmpegDownloadButton = new ThemedButton();
+            _ffmpegDownloadButton.Text = "Скачать ffmpeg";
+            _ffmpegDownloadButton.Size = new Size(150, 28);
+            _ffmpegDownloadButton.Click += delegate { DownloadFfmpeg(); };
+
+            FlowLayoutPanel ytButtons = new FlowLayoutPanel();
+            ytButtons.AutoSize = true;
+            ytButtons.WrapContents = false;
+            ytButtons.Margin = new Padding(0, 4, 0, 0);
+            ytButtons.Controls.Add(_ytCheckButton);
+            ytButtons.Controls.Add(_ytDownloadButton);
+            ytButtons.Controls.Add(_ffmpegDownloadButton);
+            root.Controls.Add(ytButtons, 1, 5);
+            root.SetColumnSpan(ytButtons, 2);
 
             _ytStatus = new Label();
             _ytStatus.AutoSize = true;
             _ytStatus.ForeColor = SystemColors.GrayText;
             _ytStatus.Text = "";
-            root.Controls.Add(_ytStatus, 1, 4);
+            root.Controls.Add(_ytStatus, 1, 6);
 
             page.Controls.Add(root);
         }
@@ -598,7 +707,14 @@ namespace RadioTrayWin11
             List<int> indexes = new List<int>();
             foreach (DataGridViewRow row in _stationsGrid.SelectedRows)
             {
-                indexes.Add(row.Index);
+                if (!row.IsNewRow)
+                {
+                    indexes.Add(row.Index);
+                }
+            }
+            if (indexes.Count == 0)
+            {
+                return;
             }
             indexes.Sort();
             if (direction < 0 && indexes[0] <= 0)
@@ -610,22 +726,55 @@ namespace RadioTrayWin11
                 return;
             }
 
+            // Снимаем выделение, чтобы при вставке не оставались лишние выбранные строки.
+            _stationsGrid.ClearSelection();
+            _stationsGrid.CurrentCell = null;
+
             if (direction > 0)
             {
-                indexes.Reverse();
+                for (int i = indexes.Count - 1; i >= 0; i--)
+                {
+                    int index = indexes[i];
+                    MoveOneRow(index, index + 1);
+                    indexes[i] = index + 1;
+                }
+            }
+            else
+            {
+                for (int i = 0; i < indexes.Count; i++)
+                {
+                    int index = indexes[i];
+                    MoveOneRow(index, index - 1);
+                    indexes[i] = index - 1;
+                }
             }
 
-            foreach (int index in indexes)
+            foreach (int idx in indexes)
             {
-                DataGridViewRow row = _stationsGrid.Rows[index];
-                object inc = row.Cells[0].Value;
-                object name = row.Cells[1].Value;
-                object url = row.Cells[2].Value;
-                _stationsGrid.Rows.RemoveAt(index);
-                int newIndex = direction < 0 ? index - 1 : index + 1;
-                _stationsGrid.Rows.Insert(newIndex, inc, name, url);
-                _stationsGrid.Rows[newIndex].Selected = true;
+                if (idx >= 0 && idx < _stationsGrid.Rows.Count)
+                {
+                    _stationsGrid.Rows[idx].Selected = true;
+                }
             }
+            if (indexes.Count > 0)
+            {
+                int focus = indexes[0];
+                if (focus >= 0 && focus < _stationsGrid.Rows.Count)
+                {
+                    _stationsGrid.CurrentCell = _stationsGrid.Rows[focus].Cells[1];
+                    _stationsGrid.FirstDisplayedScrollingRowIndex = Math.Max(0, focus);
+                }
+            }
+        }
+
+        private void MoveOneRow(int from, int to)
+        {
+            DataGridViewRow row = _stationsGrid.Rows[from];
+            object inc = row.Cells[0].Value;
+            object name = row.Cells[1].Value;
+            object url = row.Cells[2].Value;
+            _stationsGrid.Rows.RemoveAt(from);
+            _stationsGrid.Rows.Insert(to, inc, name, url);
         }
 
         private void ResetStations()
@@ -780,6 +929,64 @@ namespace RadioTrayWin11
             }
         }
 
+        private void DownloadYtDlp()
+        {
+            _ytCheckButton.Enabled = false;
+            _ytDownloadButton.Enabled = false;
+            if (_ffmpegDownloadButton != null) _ffmpegDownloadButton.Enabled = false;
+            _ytStatus.Text = "Скачивание yt-dlp...";
+            Task<string> task = Task.Factory.StartNew(delegate { return YtDlp.DownloadLatest(); });
+            task.ContinueWith(delegate(Task<string> completed)
+            {
+                if (IsDisposed || Disposing)
+                {
+                    return;
+                }
+                _ytCheckButton.Enabled = true;
+                _ytDownloadButton.Enabled = true;
+                if (_ffmpegDownloadButton != null) _ffmpegDownloadButton.Enabled = true;
+                if (completed.IsFaulted)
+                {
+                    Exception error = completed.Exception == null
+                        ? new Exception("Неизвестная ошибка")
+                        : completed.Exception.GetBaseException();
+                    _ytStatus.Text = "Не удалось скачать yt-dlp: " + error.Message;
+                    return;
+                }
+                _ytDlpPath.Text = completed.Result;
+                _ytStatus.Text = "yt-dlp скачан: " + completed.Result;
+                CheckYtDlp();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private void DownloadFfmpeg()
+        {
+            _ytCheckButton.Enabled = false;
+            _ytDownloadButton.Enabled = false;
+            if (_ffmpegDownloadButton != null) _ffmpegDownloadButton.Enabled = false;
+            _ytStatus.Text = "Скачивание ffmpeg (около 100 МБ)...";
+            Task<string> task = Task.Factory.StartNew(delegate { return YtDlp.DownloadLatestFfmpeg(); });
+            task.ContinueWith(delegate(Task<string> completed)
+            {
+                if (IsDisposed || Disposing)
+                {
+                    return;
+                }
+                _ytCheckButton.Enabled = true;
+                _ytDownloadButton.Enabled = true;
+                if (_ffmpegDownloadButton != null) _ffmpegDownloadButton.Enabled = true;
+                if (completed.IsFaulted)
+                {
+                    Exception error = completed.Exception == null
+                        ? new Exception("Неизвестная ошибка")
+                        : completed.Exception.GetBaseException();
+                    _ytStatus.Text = "Не удалось скачать ffmpeg: " + error.Message;
+                    return;
+                }
+                _ytStatus.Text = "ffmpeg установлен: " + completed.Result;
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
         private void CheckYtDlp()
         {
             string path = _ytDlpPath.Text.Trim();
@@ -807,7 +1014,7 @@ namespace RadioTrayWin11
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
-        private void SaveAndClose()
+        private void ApplyChanges(bool closeAfterApply)
         {
             try
             {
@@ -895,6 +1102,7 @@ namespace RadioTrayWin11
             _draft.ShowStationInTooltip = _showStation.Checked;
             _draft.NotifyOnTrackChange = _notifyTrack.Checked;
             _draft.CheckForUpdates = _checkUpdates.Checked;
+            _draft.ThemeMode = _themeMode != null && _themeMode.SelectedIndex == 1 ? "dark" : (_themeMode != null && _themeMode.SelectedIndex == 2 ? "light" : "system");
             _draft.StartWithWindows = _startWithWindows.Checked;
             _draft.AutoPlayLastStation = _autoPlay.Checked;
             _draft.GlobalHotkeysEnabled = _globalHotkeys.Checked;
@@ -905,6 +1113,10 @@ namespace RadioTrayWin11
             _draft.HotkeyShowPopup = _hkShow.Text.Trim();
             _draft.YtDlpPath = _ytDlpPath.Text.Trim();
             _draft.DownloadDir = _downloadDir.Text.Trim();
+            _draft.ProxyUrl = _proxyUrl == null ? "" : _proxyUrl.Text.Trim();
+            _draft.SearchSource = _searchSource != null && _searchSource.SelectedIndex == 1
+                ? "rutube"
+                : "youtube";
             if (_draft.YtDlpPath.Length == 0)
             {
                 _draft.YtDlpPath = "yt-dlp";
@@ -919,8 +1131,11 @@ namespace RadioTrayWin11
             {
                 handler(_draft);
             }
-            _closing = true;
-            Close();
+            if (closeAfterApply)
+            {
+                _closing = true;
+                Close();
+            }
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

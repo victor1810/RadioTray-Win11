@@ -36,6 +36,21 @@ namespace RadioTrayWin11
 
         public static Icon CreateAppIcon()
         {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                using (Stream stream = asm.GetManifestResourceStream(AppInfo.CodeName + ".app.ico"))
+                {
+                    if (stream != null)
+                    {
+                        return new Icon(stream);
+                    }
+                }
+            }
+            catch
+            {
+            }
+
             using (Bitmap bmp = RenderBase(32))
             {
                 IntPtr handle = bmp.GetHicon();
@@ -45,24 +60,36 @@ namespace RadioTrayWin11
 
         public static Icon CreateTrayIcon(PlaybackState state)
         {
+            return CreateTrayIcon(state, false);
+        }
+
+        public static Icon CreateTrayIcon(PlaybackState state, bool recording)
+        {
             Color dot;
-            switch (state)
+            if (recording)
             {
-                case PlaybackState.Playing:
-                    dot = Ui.Accent;
-                    break;
-                case PlaybackState.Paused:
-                    dot = Ui.AccentPaused;
-                    break;
-                case PlaybackState.Loading:
-                    dot = Ui.Warning;
-                    break;
-                case PlaybackState.Error:
-                    dot = Ui.Danger;
-                    break;
-                default:
-                    dot = Color.FromArgb(140, 140, 140);
-                    break;
+                dot = Color.FromArgb(232, 68, 68);
+            }
+            else
+            {
+                switch (state)
+                {
+                    case PlaybackState.Playing:
+                        dot = Ui.Accent;
+                        break;
+                    case PlaybackState.Paused:
+                        dot = Ui.AccentPaused;
+                        break;
+                    case PlaybackState.Loading:
+                        dot = Ui.Warning;
+                        break;
+                    case PlaybackState.Error:
+                        dot = Ui.Danger;
+                        break;
+                    default:
+                        dot = Color.FromArgb(140, 140, 140);
+                        break;
+                }
             }
 
             using (Bitmap bmp = RenderBase(32))
@@ -71,42 +98,107 @@ namespace RadioTrayWin11
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    using (SolidBrush outline = new SolidBrush(Color.FromArgb(245, 245, 245)))
-                    {
-                        g.FillEllipse(outline, 18f, 18f, 14f, 14f);
-                    }
-                    using (SolidBrush brush = new SolidBrush(dot))
-                    {
-                        g.FillEllipse(brush, 20f, 20f, 10f, 10f);
-                    }
-                    // Маленький индикатор формы состояния внутри точки.
-                    using (Pen p = new Pen(Color.FromArgb(230, 255, 255, 255), 1.6f))
-                    {
-                        if (state == PlaybackState.Playing)
-                        {
-                            g.DrawLine(p, 23.5f, 22.5f, 23.5f, 27.5f);
-                            g.DrawLine(p, 26.5f, 22.5f, 26.5f, 27.5f);
-                        }
-                        else if (state == PlaybackState.Paused)
-                        {
-                            PointF[] tri = new PointF[] { new PointF(23.2f, 22.2f), new PointF(27.8f, 25f), new PointF(23.2f, 27.8f) };
-                            g.DrawLines(p, tri);
-                            g.DrawLine(p, 23.2f, 22.2f, 23.2f, 27.8f);
-                        }
-                        else if (state == PlaybackState.Error)
-                        {
-                            g.DrawLine(p, 23f, 23f, 27f, 27f);
-                            g.DrawLine(p, 27f, 23f, 23f, 27f);
-                        }
-                        else if (state == PlaybackState.Loading)
-                        {
-                            g.DrawArc(p, 22.2f, 22.2f, 5.6f, 5.6f, 30, 250);
-                        }
-                    }
+                    DrawStateBadge(g, state, recording, dot);
                 }
                 IntPtr handle = bmp.GetHicon();
                 return Icon.FromHandle(handle);
             }
+        }
+
+        private static void DrawStateBadge(Graphics g, PlaybackState state, bool recording, Color color)
+        {
+            // Значок статуса рисуется прямо в правом нижнем углу без фонового круга,
+            // чтобы оставаться крупным и читаемым на маленькой иконке трея.
+            const float cx = 24f;
+            const float cy = 24f;
+            Color outline = Color.FromArgb(230, 12, 12, 12);
+
+            using (SolidBrush brush = new SolidBrush(color))
+            using (Pen pen = new Pen(color, 2.6f))
+            using (Pen outlinePen = new Pen(outline, 4.2f))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                pen.LineJoin = LineJoin.Round;
+                outlinePen.StartCap = LineCap.Round;
+                outlinePen.EndCap = LineCap.Round;
+                outlinePen.LineJoin = LineJoin.Round;
+
+                if (recording)
+                {
+                    DrawOutlinedEllipse(g, brush, outline, cx - 5.2f, cy - 5.2f, 10.4f, 10.4f);
+                }
+                else
+                {
+                    switch (state)
+                    {
+                        case PlaybackState.Playing:
+                            PointF[] triangle = new PointF[]
+                            {
+                                new PointF(cx - 3.8f, cy - 5.4f),
+                                new PointF(cx - 3.8f, cy + 5.4f),
+                                new PointF(cx + 5.8f, cy)
+                            };
+                            DrawOutlinedPolygon(g, brush, outlinePen, triangle);
+                            break;
+                        case PlaybackState.Paused:
+                            DrawOutlinedRectangle(g, brush, outline, cx - 4.6f, cy - 5.2f, 3.2f, 10.4f);
+                            DrawOutlinedRectangle(g, brush, outline, cx + 1.4f, cy - 5.2f, 3.2f, 10.4f);
+                            break;
+                        case PlaybackState.Error:
+                            g.DrawLine(outlinePen, cx - 4.4f, cy - 4.4f, cx + 4.4f, cy + 4.4f);
+                            g.DrawLine(outlinePen, cx + 4.4f, cy - 4.4f, cx - 4.4f, cy + 4.4f);
+                            g.DrawLine(pen, cx - 4.4f, cy - 4.4f, cx + 4.4f, cy + 4.4f);
+                            g.DrawLine(pen, cx + 4.4f, cy - 4.4f, cx - 4.4f, cy + 4.4f);
+                            break;
+                        case PlaybackState.Loading:
+                            using (Pen loadOutline = new Pen(outline, 4.0f))
+                            {
+                                loadOutline.StartCap = LineCap.Round;
+                                loadOutline.EndCap = LineCap.Round;
+                                g.DrawArc(loadOutline, cx - 5.2f, cy - 5.2f, 10.4f, 10.4f, 28f, 275f);
+                            }
+                            g.DrawArc(pen, cx - 5.2f, cy - 5.2f, 10.4f, 10.4f, 28f, 275f);
+                            break;
+                        default:
+                            DrawOutlinedRectangle(g, brush, outline, cx - 4.5f, cy - 4.5f, 9f, 9f);
+                            break;
+                    }
+                }
+            }
+        }
+
+        private static void DrawOutlinedEllipse(Graphics g, Brush fill, Color outline, float x, float y, float width, float height)
+        {
+            using (Pen outlinePen = new Pen(outline, 2.4f))
+            {
+                g.DrawEllipse(outlinePen, x, y, width, height);
+            }
+            g.FillEllipse(fill, x, y, width, height);
+        }
+
+        private static void DrawOutlinedRectangle(Graphics g, Brush fill, Color outline, float x, float y, float width, float height)
+        {
+            using (Pen outlinePen = new Pen(outline, 2.2f))
+            {
+                outlinePen.LineJoin = LineJoin.Round;
+                g.DrawRectangle(outlinePen, x, y, width, height);
+            }
+            g.FillRectangle(fill, x, y, width, height);
+        }
+
+        private static void DrawOutlinedPolygon(Graphics g, Brush fill, Pen outlinePen, PointF[] points)
+        {
+            g.DrawPolygon(outlinePen, points);
+            g.FillPolygon(fill, points);
+        }
+
+        private static Color GlyphColor(Color background)
+        {
+            int luminance = (int)(0.299 * background.R + 0.587 * background.G + 0.114 * background.B);
+            return luminance > 155
+                ? Color.FromArgb(30, 30, 30)
+                : Color.FromArgb(255, 255, 255);
         }
 
         private static Bitmap RenderBase(int size)

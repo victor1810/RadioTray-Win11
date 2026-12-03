@@ -16,6 +16,7 @@ namespace RadioTrayWin11
         private Button _stopButton;
         private Button _copyButton;
         private Button _downloadButton;
+        private Button _recordButton;
         private Button _muteButton;
         private TrackBar _volumeBar;
         private Label _volumeLabel;
@@ -27,6 +28,7 @@ namespace RadioTrayWin11
         private readonly Font _listBold;
         private readonly Font _listGlyph;
         private bool _updating;
+        private int _shownAtTicks;
 
         public PopupForm(TrayApp app)
         {
@@ -74,6 +76,7 @@ namespace RadioTrayWin11
             _tips.SetToolTip(_stopButton, "Остановить");
             _tips.SetToolTip(_copyButton, "Скопировать название песни (Ctrl+C)");
             _tips.SetToolTip(_downloadButton, "Скачать текущую песню (yt-dlp)");
+            _tips.SetToolTip(_recordButton, "Записать эфир в файл (ffmpeg)");
             _tips.SetToolTip(_muteButton, "Звук вкл/выкл (Ctrl+M)");
 
             _stationMenu = new ContextMenuStrip();
@@ -148,11 +151,14 @@ namespace RadioTrayWin11
             _copyButton.Margin = new Padding(0, 3, 8, 0);
             _downloadButton = Ui.GlyphButton("\uE896", null, delegate { _app.DownloadCurrentTitle(); }, false);
             _downloadButton.Margin = new Padding(0, 3, 8, 0);
+            _recordButton = Ui.GlyphButton("\uE7C8", null, delegate { _app.ToggleRecording(); }, false);
+            _recordButton.Margin = new Padding(0, 3, 8, 0);
 
             panel.Controls.Add(_playButton);
             panel.Controls.Add(_stopButton);
             panel.Controls.Add(_copyButton);
             panel.Controls.Add(_downloadButton);
+            panel.Controls.Add(_recordButton);
             return panel;
         }
 
@@ -402,6 +408,82 @@ namespace RadioTrayWin11
             RefreshStations();
         }
 
+        public void ApplyTheme()
+        {
+            BackColor = Ui.Bg;
+            this.Invalidate();
+            foreach (Control c in Controls)
+            {
+                ApplyThemeToControl(c);
+            }
+            if (_list != null)
+            {
+                _list.BackColor = Ui.Surface;
+                _list.ForeColor = Ui.Text;
+                _list.Invalidate();
+            }
+            if (_stationLabel != null) _stationLabel.ForeColor = Ui.Text;
+            if (_titleLabel != null) _titleLabel.ForeColor = Ui.SubText;
+            if (_statusLabel != null) _statusLabel.ForeColor = StateColor(_app.Player.State);
+            Ui.ApplyGlyphButtonStyle(_playButton, true);
+            Ui.ApplyGlyphButtonStyle(_stopButton, false);
+            Ui.ApplyGlyphButtonStyle(_copyButton, false);
+            Ui.ApplyGlyphButtonStyle(_downloadButton, false);
+            Ui.ApplyGlyphButtonStyle(_recordButton, false);
+            Ui.ApplyGlyphButtonStyle(_muteButton, false);
+            if (_volumeBar != null) _volumeBar.BackColor = Ui.Bg;
+            if (_volumeLabel != null) _volumeLabel.ForeColor = Ui.SubText;
+            if (_emptyLabel != null) { _emptyLabel.BackColor = Ui.Surface; _emptyLabel.ForeColor = Ui.SubText; }
+            RefreshPlayback();
+        }
+
+        private void ApplyThemeToControl(Control c)
+        {
+            if (c == null) return;
+            if (c is LinkLabel)
+            {
+                LinkLabel link = (LinkLabel)c;
+                link.LinkColor = Ui.Dark ? Color.FromArgb(120, 210, 160) : Color.FromArgb(30, 130, 80);
+                link.ActiveLinkColor = Ui.Accent;
+                link.VisitedLinkColor = link.LinkColor;
+                link.BackColor = Color.Transparent;
+            }
+            else if (c is Button)
+            {
+                // glyph buttons styled explicitly
+            }
+            else if (c is TrackBar)
+            {
+                c.BackColor = Ui.Bg;
+            }
+            else if (c is Panel || c is FlowLayoutPanel || c is TableLayoutPanel)
+            {
+                if (c == _list.Parent)
+                {
+                    c.BackColor = Ui.Surface;
+                }
+                else
+                {
+                    c.BackColor = Ui.Bg;
+                }
+            }
+            else if (c is Label)
+            {
+                Label l = (Label)c;
+                if (l == _stationLabel) l.ForeColor = Ui.Text;
+                else if (l == _titleLabel || l == _volumeLabel) l.ForeColor = Ui.SubText;
+                else if (l == _statusLabel) l.ForeColor = StateColor(_app.Player.State);
+                else if (l == _emptyLabel) { l.ForeColor = Ui.SubText; l.BackColor = Ui.Surface; }
+                else if (l.Text == "Мои станции") { l.ForeColor = Ui.SubText; l.BackColor = Ui.Surface; }
+                else l.ForeColor = Ui.SubText;
+                if (l != _emptyLabel && l.Text != "Мои станции") l.BackColor = Color.Transparent;
+            }
+            foreach (Control child in c.Controls)
+            {
+                ApplyThemeToControl(child);
+            }
+        }
+
         public void RefreshPlayback()
         {
             _updating = true;
@@ -428,6 +510,10 @@ namespace RadioTrayWin11
                 _stopButton.Enabled = active;
                 _copyButton.Enabled = song.Length > 0;
                 _downloadButton.Enabled = song.Length > 0;
+                _recordButton.Enabled = active || _app.IsRecording;
+                _recordButton.Text = _app.IsRecording ? "\uE73B" : "\uE7C8";
+                _recordButton.ForeColor = _app.IsRecording ? Ui.Danger : (_recordButton.Enabled ? Ui.Text : Ui.SubText);
+                _tips.SetToolTip(_recordButton, _app.IsRecording ? "Остановить запись" : "Записать эфир в файл (ffmpeg)");
 
                 _volumeBar.Value = _app.Player.Volume;
                 _volumeLabel.Text = _app.Player.Volume + "%";
@@ -539,13 +625,32 @@ namespace RadioTrayWin11
                 _app.CopyCurrentTitle();
                 return true;
             }
+            if (keyData == (Keys.Control | Keys.R))
+            {
+                _app.ToggleRecording();
+                return true;
+            }
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
         protected override void OnDeactivate(EventArgs e)
         {
             base.OnDeactivate(e);
+            // Не прячем сразу после показа: клик по трею может дать Show+Deactivate.
+            if (unchecked(Environment.TickCount - _shownAtTicks) < 250)
+            {
+                return;
+            }
             Hide();
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (Visible)
+            {
+                _shownAtTicks = Environment.TickCount;
+            }
         }
 
         protected override void OnResize(EventArgs e)
