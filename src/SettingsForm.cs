@@ -12,10 +12,16 @@ namespace RadioTrayWin11
         private readonly AppSettings _draft;
         private DataGridView _stationsGrid;
         private ThemedTextBoxHost _searchBox;
+        private ThemedComboBoxHost _searchCountry;
+        private ThemedComboBoxHost _searchGenre;
+        private ThemedComboBoxHost _searchSort;
         private DataGridView _searchGrid;
         private Label _searchStatus;
         private Button _searchButton;
         private Button _addButton;
+        private List<SearchResult> _allSearchResults;
+        private bool _searchFacetsLoaded;
+        private bool _updatingSearchFilters;
         private ThemedTabControl _tabs;
         private CheckBox _keepVolume;
         private NumericUpDown _initialVolume;
@@ -263,9 +269,11 @@ namespace RadioTrayWin11
 
         private void BuildSearchPage(TabPage page)
         {
+            _allSearchResults = new List<SearchResult>();
+
             Panel top = new Panel();
             top.Dock = DockStyle.Top;
-            top.Height = 44;
+            top.Height = 78;
 
             Label label = new Label();
             label.Text = "Название станции:";
@@ -292,13 +300,61 @@ namespace RadioTrayWin11
             _searchButton.Location = new Point(page.ClientSize.Width - 90, 7);
             _searchButton.Click += delegate { StartSearch(); };
 
+            Label countryLabel = new Label();
+            countryLabel.Text = "Страна:";
+            countryLabel.AutoSize = true;
+            countryLabel.Location = new Point(0, 48);
+
+            _searchCountry = new ThemedComboBoxHost();
+            _searchCountry.Location = new Point(58, 44);
+            _searchCountry.Width = 170;
+            _searchCountry.DropDownStyle = ComboBoxStyle.DropDownList;
+            _searchCountry.Items.Add("Все страны");
+            _searchCountry.SelectedIndex = 0;
+            _searchCountry.ComboBox.SelectedIndexChanged += delegate { if (!_updatingSearchFilters && !_searching) StartSearch(); };
+
+            Label genreLabel = new Label();
+            genreLabel.Text = "Жанр:";
+            genreLabel.AutoSize = true;
+            genreLabel.Location = new Point(238, 48);
+
+            _searchGenre = new ThemedComboBoxHost();
+            _searchGenre.Location = new Point(282, 44);
+            _searchGenre.Width = 170;
+            _searchGenre.DropDownStyle = ComboBoxStyle.DropDownList;
+            _searchGenre.Items.Add("Все жанры");
+            _searchGenre.SelectedIndex = 0;
+            _searchGenre.ComboBox.SelectedIndexChanged += delegate { if (!_updatingSearchFilters && !_searching) StartSearch(); };
+
+            Label sortLabel = new Label();
+            sortLabel.Text = "Сортировка:";
+            sortLabel.AutoSize = true;
+            sortLabel.Location = new Point(462, 48);
+
+            _searchSort = new ThemedComboBoxHost();
+            _searchSort.Location = new Point(542, 44);
+            _searchSort.Width = 150;
+            _searchSort.DropDownStyle = ComboBoxStyle.DropDownList;
+            _searchSort.Items.Add("По популярности");
+            _searchSort.Items.Add("По алфавиту");
+            _searchSort.SelectedIndex = 0;
+            _searchSort.ComboBox.SelectedIndexChanged += delegate { if (!_updatingSearchFilters) ApplySearchFilters(); };
+
             top.Controls.Add(label);
             top.Controls.Add(_searchBox);
             top.Controls.Add(_searchButton);
+            top.Controls.Add(countryLabel);
+            top.Controls.Add(_searchCountry);
+            top.Controls.Add(genreLabel);
+            top.Controls.Add(_searchGenre);
+            top.Controls.Add(sortLabel);
+            top.Controls.Add(_searchSort);
             top.Resize += delegate
             {
                 _searchBox.Width = Math.Max(160, top.Width - 124 - 110);
                 _searchButton.Left = Math.Max(130, top.Width - 90);
+                int available = Math.Max(300, top.Width - 542 - 10);
+                _searchSort.Width = Math.Min(180, Math.Max(120, available));
             };
 
             _searchGrid = new ThemedDataGridView();
@@ -331,7 +387,7 @@ namespace RadioTrayWin11
             _searchStatus.Dock = DockStyle.Fill;
             _searchStatus.TextAlign = ContentAlignment.MiddleLeft;
             _searchStatus.ForeColor = SystemColors.GrayText;
-            _searchStatus.Text = "Введите название и нажмите «Найти».";
+            _searchStatus.Text = "Введите название, выберите фильтры и нажмите «Найти». Пустой запрос покажет популярные станции.";
 
             _addButton = new ThemedButton();
             _addButton.Text = "Добавить в мои станции";
@@ -346,6 +402,51 @@ namespace RadioTrayWin11
             page.Controls.Add(_searchGrid);
             page.Controls.Add(bottom);
             page.Controls.Add(top);
+            EnsureSearchFacetsLoaded();
+            top.HandleCreated += delegate
+            {
+                if (!_searching && (_allSearchResults == null || _allSearchResults.Count == 0))
+                {
+                    StartSearch();
+                }
+            };
+        }
+
+        private void EnsureSearchFacetsLoaded()
+        {
+            if (_searchFacetsLoaded) return;
+            _searchFacetsLoaded = true;
+            Task<Tuple<List<string>, List<string>>> task = Task.Factory.StartNew(delegate
+            {
+                List<string> countries = SearchService.GetCountries();
+                List<string> tags = SearchService.GetTags();
+                return new Tuple<List<string>, List<string>>(countries, tags);
+            });
+            task.ContinueWith(delegate(Task<Tuple<List<string>, List<string>>> completed)
+            {
+                if (IsDisposed || Disposing) return;
+                if (completed.IsFaulted)
+                {
+                    _searchFacetsLoaded = false; // allow retry
+                    Log.Write("Не удалось загрузить справочники стран/жанров: " + completed.Exception.GetBaseException());
+                    // fallback: fill from already loaded results
+                    _updatingSearchFilters = true;
+                    try { PopulateSearchFilterOptions(_allSearchResults ?? new List<SearchResult>()); }
+                    finally { _updatingSearchFilters = false; }
+                    return;
+                }
+                Tuple<List<string>, List<string>> data = completed.Result;
+                _updatingSearchFilters = true;
+                try
+                {
+                    PopulateFilterCombo(_searchCountry, "Все страны", data.Item1 ?? new List<string>());
+                    PopulateFilterCombo(_searchGenre, "Все жанры", data.Item2 ?? new List<string>());
+                }
+                finally
+                {
+                    _updatingSearchFilters = false;
+                }
+            }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         private void AddSearchColumn(string title, int weight)
@@ -802,12 +903,9 @@ namespace RadioTrayWin11
                 return;
             }
             string query = _searchBox.Text.Trim();
-            if (query.Length == 0)
-            {
-                _searchStatus.Text = "Введите название станции.";
-                _searchBox.Focus();
-                return;
-            }
+            string country = GetSelectedFilter(_searchCountry, "Все страны");
+            string genre = GetSelectedFilter(_searchGenre, "Все жанры");
+            string order = _searchSort != null && _searchSort.SelectedIndex == 1 ? "name" : "clickcount";
 
             _searching = true;
             _searchButton.Enabled = false;
@@ -816,7 +914,7 @@ namespace RadioTrayWin11
             Cursor = Cursors.WaitCursor;
 
             Task<List<SearchResult>> task = Task.Factory.StartNew(
-                delegate { return SearchService.Search(query); });
+                delegate { return SearchService.Search(query, country, genre, order); });
 
             task.ContinueWith(delegate(Task<List<SearchResult>> completed)
             {
@@ -827,7 +925,6 @@ namespace RadioTrayWin11
                 Cursor = Cursors.Default;
                 _searching = false;
                 _searchButton.Enabled = true;
-                _searchGrid.Rows.Clear();
 
                 if (completed.IsFaulted)
                 {
@@ -839,33 +936,194 @@ namespace RadioTrayWin11
                     return;
                 }
 
-                List<SearchResult> results = completed.Result;
-                foreach (SearchResult r in results)
-                {
-                    int index = _searchGrid.Rows.Add(
-                        r.Name,
-                        r.Country,
-                        r.Tags,
-                        string.IsNullOrEmpty(r.Bitrate) || r.Bitrate == "0" ? "" : r.Bitrate + " кбит/с",
-                        r.Codec);
-                    _searchGrid.Rows[index].Tag = r;
-                }
-
-                if (results.Count == 0)
-                {
-                    _searchStatus.Text = "Ничего не найдено. Попробуйте другое название.";
-                }
-                else
-                {
-                    _searchStatus.Text = "Найдено станций: " + results.Count +
-                                         ". Выберите строку и нажмите «Добавить».";
-                    _searchGrid.Rows[0].Selected = true;
-                    _searchGrid.CurrentCell = _searchGrid.Rows[0].Cells[0];
-                }
-                UpdateAddButton();
+                _allSearchResults = completed.Result ?? new List<SearchResult>();
+                PopulateSearchFilterOptions(_allSearchResults);
+                ApplySearchFilters();
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
+        private static string GetSelectedFilter(ThemedComboBoxHost host, string allLabel)
+        {
+            if (host == null || host.SelectedIndex <= 0) return "";
+            string value = Convert.ToString(host.ComboBox.SelectedItem);
+            if (string.IsNullOrEmpty(value) || string.Equals(value, allLabel, StringComparison.Ordinal))
+            {
+                return "";
+            }
+            return value;
+        }
+
+        private void PopulateSearchFilterOptions(List<SearchResult> results)
+        {
+            // Если справочники стран/жанров уже загружены с сервера, не сужаем их результатами поиска.
+            if (_searchCountry == null || _searchCountry.Items.Count <= 1)
+                PopulateFilterCombo(_searchCountry, "Все страны", CollectCountries(results));
+            if (_searchGenre == null || _searchGenre.Items.Count <= 1)
+                PopulateFilterCombo(_searchGenre, "Все жанры", CollectGenres(results));
+        }
+
+        private static void PopulateFilterCombo(ThemedComboBoxHost host, string allLabel, List<string> values)
+        {
+            if (host == null) return;
+            string selected = host.SelectedIndex > 0 ? Convert.ToString(host.ComboBox.SelectedItem) : "";
+            host.ComboBox.BeginUpdate();
+            try
+            {
+                host.Items.Clear();
+                host.Items.Add(allLabel);
+                foreach (string value in values)
+                {
+                    host.Items.Add(value);
+                }
+                int index = 0;
+                if (!string.IsNullOrEmpty(selected))
+                {
+                    for (int i = 1; i < host.Items.Count; i++)
+                    {
+                        if (string.Equals(Convert.ToString(host.Items[i]), selected, StringComparison.OrdinalIgnoreCase))
+                        {
+                            index = i;
+                            break;
+                        }
+                    }
+                }
+                host.SelectedIndex = index;
+            }
+            finally
+            {
+                host.ComboBox.EndUpdate();
+            }
+        }
+
+        private static List<string> CollectCountries(List<SearchResult> results)
+        {
+            Dictionary<string, string> seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (SearchResult r in results)
+            {
+                string c = r.Country == null ? "" : r.Country.Trim();
+                if (c.Length == 0) continue;
+                if (!seen.ContainsKey(c)) seen[c] = c;
+            }
+            List<string> list = new List<string>(seen.Values);
+            list.Sort(StringComparer.CurrentCultureIgnoreCase);
+            return list;
+        }
+
+        private static List<string> CollectGenres(List<SearchResult> results)
+        {
+            Dictionary<string, string> seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (SearchResult r in results)
+            {
+                string tags = r.Tags == null ? "" : r.Tags;
+                if (tags.Length == 0) continue;
+                string[] parts = tags.Split(',');
+                foreach (string part in parts)
+                {
+                    string tag = part.Trim();
+                    if (tag.Length == 0 || tag.Length > 32) continue;
+                    if (!seen.ContainsKey(tag)) seen[tag] = tag;
+                }
+            }
+            List<string> list = new List<string>(seen.Values);
+            list.Sort(StringComparer.CurrentCultureIgnoreCase);
+            if (list.Count > 200) list = list.GetRange(0, 200);
+            return list;
+        }
+
+        private void ApplySearchFilters()
+        {
+            if (_searchGrid == null) return;
+            List<SearchResult> results = FilterAndSortSearchResults();
+            _searchGrid.Rows.Clear();
+            foreach (SearchResult r in results)
+            {
+                int index = _searchGrid.Rows.Add(
+                    r.Name,
+                    r.Country,
+                    r.Tags,
+                    string.IsNullOrEmpty(r.Bitrate) || r.Bitrate == "0" ? "" : r.Bitrate + " кбит/с",
+                    r.Codec);
+                _searchGrid.Rows[index].Tag = r;
+            }
+
+            if (_allSearchResults == null || _allSearchResults.Count == 0)
+            {
+                _searchStatus.Text = "Ничего не найдено. Попробуйте другой запрос или фильтры.";
+            }
+            else if (results.Count == 0)
+            {
+                _searchStatus.Text = "По текущим фильтрам ничего не найдено. Сбросьте фильтр страны или жанра.";
+            }
+            else
+            {
+                string suffix = results.Count != _allSearchResults.Count
+                    ? " (из " + _allSearchResults.Count + " по запросу)"
+                    : "";
+                _searchStatus.Text = "Найдено станций: " + results.Count + suffix +
+                                     ". Выберите станцию и нажмите «Добавить».";
+                _searchGrid.Rows[0].Selected = true;
+                _searchGrid.CurrentCell = _searchGrid.Rows[0].Cells[0];
+            }
+            UpdateAddButton();
+        }
+
+        private List<SearchResult> FilterAndSortSearchResults()
+        {
+            List<SearchResult> list = new List<SearchResult>();
+            if (_allSearchResults == null) return list;
+
+            string country = GetSelectedFilter(_searchCountry, "Все страны");
+            string genre = GetSelectedFilter(_searchGenre, "Все жанры");
+            bool byName = _searchSort != null && _searchSort.SelectedIndex == 1;
+
+            foreach (SearchResult r in _allSearchResults)
+            {
+                if (!string.IsNullOrEmpty(country) &&
+                    !string.Equals(r.Country, country, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                if (!string.IsNullOrEmpty(genre) && !ContainsTag(r.Tags, genre))
+                {
+                    continue;
+                }
+                list.Add(r);
+            }
+
+            if (byName)
+            {
+                list.Sort(delegate(SearchResult a, SearchResult b)
+                {
+                    int cmp = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                    if (cmp != 0) return cmp;
+                    return b.Clicks.CompareTo(a.Clicks);
+                });
+            }
+            else
+            {
+                list.Sort(delegate(SearchResult a, SearchResult b)
+                {
+                    int cmp = b.Clicks.CompareTo(a.Clicks);
+                    if (cmp != 0) return cmp;
+                    return StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                });
+            }
+            return list;
+        }
+
+        private static bool ContainsTag(string tags, string needle)
+        {
+            if (string.IsNullOrEmpty(tags) || string.IsNullOrEmpty(needle)) return false;
+            string[] parts = tags.Split(',');
+            foreach (string part in parts)
+            {
+                if (string.Equals(part.Trim(), needle, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
         private void UpdateAddButton()
         {
             _addButton.Enabled = _searchGrid != null && _searchGrid.SelectedRows.Count > 0;

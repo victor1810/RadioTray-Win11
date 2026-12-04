@@ -10,7 +10,7 @@ RADIOTRAY-WIN11 — RADIO++ ДЛЯ WINDOWS 11
 Настройки из старой версии (%APPDATA%\Radio++) переносятся автоматически.
 Готовые бинарники из dist не входят в репозиторий.
 
-Версия 1.4.0
+Версия 1.5.0
 
 
 БЫСТРЫЙ СТАРТ
@@ -93,7 +93,8 @@ RadioTray-Win11 через «Выход» и удалите папку с про
   Адрес — прямая ссылка на аудиопоток (MP3, AAC, OGG).
 
 Вкладка «Поиск станций»
-  Поиск по названию в Radio Browser, кнопка «Добавить в мои станции».
+  Поиск по названию в Radio Browser, фильтры по стране и жанру, сортировка
+  по популярности или алфавиту, кнопка «Добавить в мои станции».
 
 Вкладка «Поведение»
   Автозапуск последней станции, показ станции в подсказке,
@@ -171,8 +172,8 @@ Visual Studio и .NET SDK не требуются: используется csc.
   powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
 
   powershell -ExecutionPolicy Bypass -File .\build.ps1
-  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.4.0
-  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -Installer -OutputDir .\artifacts -Version 1.4.0
+  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.5.0
+  powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -Installer -OutputDir .\artifacts -Version 1.5.0
 
 Готовый файл появится в dist\RadioTray-Win11.exe. Ключ -Package создаст ZIP
 artifacts\RadioTray-Win11-<версия>-win64.zip. Готовый архив также доступен

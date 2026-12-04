@@ -61,7 +61,8 @@
 - **Мои станции** — список станций, кнопки «Добавить», «Удалить», «Вверх»,
   «Вниз», «Сбросить к стандартным». Галочка слева включает станцию в меню.
   Адрес — прямая ссылка на аудиопоток (MP3, AAC, OGG).
-- **Поиск станций** — поиск по названию в Radio Browser, кнопка «Добавить в мои
+- **Поиск станций** — поиск по названию в Radio Browser, фильтры по стране и
+  жанру, сортировка по популярности или алфавиту, кнопка «Добавить в мои
   станции».
 - **Поведение** — автозапуск последней станции, показ станции в подсказке,
   уведомления о смене трека, сохранение громкости, шаг громкости, автозагрузка,
@@ -142,7 +143,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.4.0
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.5.0
 ```
 
 Без `-Package` готовый файл появится в `dist\RadioTray-Win11.exe`. С `-Package`

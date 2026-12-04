@@ -102,6 +102,7 @@ namespace RadioTrayWin11
             _tips.SetToolTip(_downloadButton, "Скачать текущую песню (yt-dlp)");
             _tips.SetToolTip(_recordButton, "Записать эфир в файл (ffmpeg)");
             _tips.SetToolTip(_muteButton, "Звук вкл/выкл (Ctrl+M)");
+            _tips.SetToolTip(_stationLabel, "Прокрутите колесо, чтобы листать список станций");
 
             _stationMenu = new ContextMenuStrip();
             ToolStripMenuItem playItem = new ToolStripMenuItem("Включить");
@@ -134,16 +135,23 @@ namespace RadioTrayWin11
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
 
-            Label station = Ui.Label(AppInfo.Name, 13f, true, PopupPalette.Text);
+            WheelLabel station = new WheelLabel(this, WheelAction.ScrollStations);
+            station.Text = AppInfo.Name;
             station.Font = Ui.SemiboldFont(13f);
             station.Dock = DockStyle.Fill;
             station.Margin = new Padding(0);
+            station.Cursor = Cursors.Default;
 
-            Label title = Ui.Label("", 9.5f, false, PopupPalette.SubText);
+            WheelLabel title = new WheelLabel(this, WheelAction.ScrollStations);
+            title.Text = "";
+            title.Font = Ui.NormalFont(9.5f);
             title.Dock = DockStyle.Fill;
             title.Margin = new Padding(0);
+            title.Cursor = Cursors.Default;
 
-            Label status = Ui.Label("Остановлено", 8.5f, false, PopupPalette.SubText);
+            WheelLabel status = new WheelLabel(this, WheelAction.ScrollStations);
+            status.Text = "Остановлено";
+            status.Font = Ui.NormalFont(8.5f);
             status.Dock = DockStyle.Fill;
             status.Margin = new Padding(0);
 
@@ -367,10 +375,32 @@ namespace RadioTrayWin11
 
         private void PopupMouseWheel(object sender, MouseEventArgs e)
         {
-            if (_volumeBar == null) return;
+            // Колесо меняет громкость только над полосой громкости.
+            // Остальные области панели обрабатывают его сами (список/заголовок).
+            if (_volumeBar == null || _volumeBar.IsDisposed) return;
+            Point local = _volumeBar.PointToClient(Cursor.Position);
+            if (!_volumeBar.ClientRectangle.Contains(local)) return;
             int step = _app.Settings.VolumeStep;
             int delta = e.Delta > 0 ? step : -step;
             _app.AdjustVolume(delta);
+        }
+
+        private void ScrollStationsByWheel(MouseEventArgs e)
+        {
+            ScrollStationsByDelta(e.Delta);
+        }
+
+        private void ScrollStationsByDelta(int delta)
+        {
+            if (_list == null || _list.Items.Count == 0) return;
+            int direction = delta > 0 ? -1 : 1;
+            int visible = Math.Max(1, _list.ClientSize.Height / Math.Max(1, _list.ItemHeight));
+            int max = Math.Max(0, _list.Items.Count - visible);
+            int top = _list.TopIndex + direction * 3;
+            if (top < 0) top = 0;
+            if (top > max) top = max;
+            _list.TopIndex = top;
+            SyncListScroll();
         }
 
         private void PlaySelectedStation()
@@ -796,6 +826,47 @@ namespace RadioTrayWin11
             base.Dispose(disposing);
         }
 
+        private enum WheelAction
+        {
+            None,
+            ScrollStations
+        }
+
+        private class WheelLabel : Label
+        {
+            private const int WM_MOUSEWHEEL = 0x020A;
+            private readonly WheelAction _action;
+            private readonly PopupForm _owner;
+
+            public WheelLabel(WheelAction action)
+            {
+                _action = action;
+                _owner = null;
+                SetStyle(ControlStyles.Selectable, false);
+            }
+
+            public WheelLabel(PopupForm owner, WheelAction action)
+            {
+                _owner = owner;
+                _action = action;
+                SetStyle(ControlStyles.Selectable, false);
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                // Не пускаем WM_MOUSEWHEEL дальше по родительской цепочке,
+                // иначе сообщение дойдёт до формы и изменит громкость.
+                if (m.Msg == WM_MOUSEWHEEL && _action == WheelAction.ScrollStations && _owner != null)
+                {
+                    int delta = unchecked((short)(((long)m.WParam) >> 16));
+                    _owner.ScrollStationsByDelta(delta);
+                    m.Result = IntPtr.Zero;
+                    return;
+                }
+                base.WndProc(ref m);
+            }
+        }
+
         private class StationListBox : ListBox
         {
             private const int WS_VSCROLL = 0x00200000;
@@ -822,8 +893,25 @@ namespace RadioTrayWin11
 
             protected override void WndProc(ref Message m)
             {
+                if (m.Msg == WM_MOUSEWHEEL)
+                {
+                    int delta = unchecked((short)(((long)m.WParam) >> 16));
+                    int direction = delta > 0 ? -1 : 1;
+                    int visible = Math.Max(1, ClientSize.Height / Math.Max(1, ItemHeight));
+                    int max = Math.Max(0, Items.Count - visible);
+                    int top = TopIndex + direction * 3;
+                    if (top < 0) top = 0;
+                    if (top > max) top = max;
+                    TopIndex = top;
+
+                    EventHandler scrollHandler = ScrollChanged;
+                    if (scrollHandler != null) scrollHandler(this, EventArgs.Empty);
+                    m.Result = IntPtr.Zero;
+                    return;
+                }
+
                 base.WndProc(ref m);
-                if (m.Msg == WM_VSCROLL || m.Msg == WM_MOUSEWHEEL || m.Msg == WM_KEYDOWN)
+                if (m.Msg == WM_VSCROLL || m.Msg == WM_KEYDOWN)
                 {
                     EventHandler handler = ScrollChanged;
                     if (handler != null) handler(this, EventArgs.Empty);

@@ -14,6 +14,7 @@ namespace RadioTrayWin11
         public string Tags { get; set; }
         public string Bitrate { get; set; }
         public string Codec { get; set; }
+        public int Clicks { get; set; }
 
         public SearchResult()
         {
@@ -23,6 +24,7 @@ namespace RadioTrayWin11
             Tags = "";
             Bitrate = "";
             Codec = "";
+            Clicks = 0;
         }
 
         public override string ToString()
@@ -42,10 +44,15 @@ namespace RadioTrayWin11
 
         public static List<SearchResult> Search(string query)
         {
-            if (string.IsNullOrEmpty(query) || query.Trim().Length == 0)
-            {
-                return new List<SearchResult>();
-            }
+            return Search(query, "", "", "name");
+        }
+
+        public static List<SearchResult> Search(string query, string country, string tag, string order)
+        {
+            query = query == null ? "" : query.Trim();
+            country = country == null ? "" : country.Trim();
+            tag = tag == null ? "" : tag.Trim();
+            order = string.IsNullOrEmpty(order) ? "name" : order;
 
             Exception lastError = null;
             foreach (string mirror in Mirrors)
@@ -54,7 +61,7 @@ namespace RadioTrayWin11
                 {
                     try
                     {
-                        List<SearchResult> results = SearchMirror(scheme, mirror, query.Trim());
+                        List<SearchResult> results = SearchMirror(scheme, mirror, query, country, tag, order);
                         if (results.Count > 0)
                         {
                             return results;
@@ -81,12 +88,94 @@ namespace RadioTrayWin11
             return new List<SearchResult>();
         }
 
-        private static List<SearchResult> SearchMirror(string scheme, string host, string query)
+        public static List<string> GetCountries()
         {
-            string url = scheme + "://" + host + "/json/stations/search?name=" +
-                         Uri.EscapeDataString(query) +
-                         "&limit=20&hidebroken=true";
-            string json = HttpUtil.GetString(url, 12000);
+            return GetFacet("/json/countries?order=stationcount&reverse=true&hidebroken=true", "name");
+        }
+
+        public static List<string> GetTags()
+        {
+            return GetFacet("/json/tags?order=stationcount&reverse=true&hidebroken=true&limit=300", "name");
+        }
+
+        private static List<string> GetFacet(string pathAndQuery, string field)
+        {
+            Exception lastError = null;
+            foreach (string mirror in Mirrors)
+            {
+                foreach (string scheme in new string[] { "https", "http" })
+                {
+                    try
+                    {
+                        string url = scheme + "://" + mirror + pathAndQuery;
+                        string json = HttpUtil.GetString(url, 15000);
+                        JavaScriptSerializer ser = new JavaScriptSerializer();
+                        ser.MaxJsonLength = 16 * 1024 * 1024;
+                        object[] rows = ser.DeserializeObject(json) as object[];
+                        List<string> list = new List<string>();
+                        if (rows == null) return list;
+                        Dictionary<string, bool> seen = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                        foreach (object rowObj in rows)
+                        {
+                            Dictionary<string, object> row = rowObj as Dictionary<string, object>;
+                            if (row == null) continue;
+                            string name = WebUtility.HtmlDecode(Str(row, field)).Trim();
+                            if (name.Length == 0 || seen.ContainsKey(name)) continue;
+                            seen[name] = true;
+                            list.Add(name);
+                        }
+                        return list;
+                    }
+                    catch (Exception ex)
+                    {
+                        lastError = ex;
+                        Log.Write("Загрузка " + pathAndQuery + " через " + scheme + "://" + mirror + " не удалась: " + ex.Message);
+                    }
+                }
+            }
+            if (lastError != null) throw lastError;
+            return new List<string>();
+        }
+
+        private static List<SearchResult> SearchMirror(string scheme, string host, string query, string country, string tag, string order)
+        {
+            bool hasFilter = !string.IsNullOrEmpty(query) || !string.IsNullOrEmpty(country) || !string.IsNullOrEmpty(tag);
+            string url;
+            if (!hasFilter)
+            {
+                // Пустой запрос: показываем популярные станции.
+                url = scheme + "://" + host + "/json/stations/topclick/100";
+            }
+            else
+            {
+                url = scheme + "://" + host + "/json/stations/search?limit=100&hidebroken=true";
+                if (!string.IsNullOrEmpty(query))
+                {
+                    url += "&name=" + Uri.EscapeDataString(query);
+                }
+                if (!string.IsNullOrEmpty(country))
+                {
+                    url += "&country=" + Uri.EscapeDataString(country);
+                }
+                if (!string.IsNullOrEmpty(tag))
+                {
+                    url += "&tag=" + Uri.EscapeDataString(tag);
+                }
+                if (string.Equals(order, "clickcount", StringComparison.OrdinalIgnoreCase))
+                {
+                    url += "&order=clickcount&reverse=true";
+                }
+                else if (string.Equals(order, "votes", StringComparison.OrdinalIgnoreCase))
+                {
+                    url += "&order=votes&reverse=true";
+                }
+                else
+                {
+                    url += "&order=name&reverse=false";
+                }
+            }
+
+            string json = HttpUtil.GetString(url, 15000);
 
             JavaScriptSerializer ser = new JavaScriptSerializer();
             ser.MaxJsonLength = 16 * 1024 * 1024;
@@ -135,6 +224,7 @@ namespace RadioTrayWin11
                 r.Tags = WebUtility.HtmlDecode(Str(row, "tags")).Trim();
                 r.Bitrate = Str(row, "bitrate").Trim();
                 r.Codec = Str(row, "codec").Trim();
+                r.Clicks = Int(row, "clickcount");
                 results.Add(r);
             }
 
@@ -158,6 +248,30 @@ namespace RadioTrayWin11
                 return formattable.ToString(null, CultureInfo.InvariantCulture);
             }
             return value.ToString();
+        }
+
+        private static int Int(Dictionary<string, object> row, string key)
+        {
+            object value;
+            if (!row.TryGetValue(key, out value) || value == null)
+            {
+                return 0;
+            }
+            try
+            {
+                if (value is int) return (int)value;
+                if (value is long) return (int)(long)value;
+                if (value is double) return (int)(double)value;
+                int parsed;
+                if (int.TryParse(Str(row, key), NumberStyles.Any, CultureInfo.InvariantCulture, out parsed))
+                {
+                    return parsed;
+                }
+            }
+            catch
+            {
+            }
+            return 0;
         }
     }
 }
