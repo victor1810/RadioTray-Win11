@@ -361,6 +361,8 @@ namespace RadioTrayWin11
             link.ActiveLinkColor = PopupPalette.Cyan;
             link.VisitedLinkColor = PopupPalette.SubText;
             link.BackColor = Color.Transparent;
+            link.MouseEnter += delegate { link.LinkColor = PopupPalette.Cyan; };
+            link.MouseLeave += delegate { link.LinkColor = PopupPalette.SubText; };
         }
 
         private void PopupMouseWheel(object sender, MouseEventArgs e)
