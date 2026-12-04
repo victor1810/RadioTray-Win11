@@ -1,7 +1,7 @@
 ﻿#define AppName "RadioTray-Win11"
 #define AppExe "RadioTray-Win11.exe"
 #ifndef AppVersion
-#define AppVersion "1.3.0"
+#define AppVersion "1.4.0"
 #endif
 
 [Setup]

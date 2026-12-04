@@ -142,7 +142,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\fetch-deps.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.3.0
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.4.0
 ```
 
 Без `-Package` готовый файл появится в `dist\RadioTray-Win11.exe`. С `-Package`

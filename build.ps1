@@ -9,8 +9,8 @@
 # Использование:
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
-#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.3.0
-#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -Installer -OutputDir .\artifacts -Version 1.3.0
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -OutputDir .\artifacts -Version 1.4.0
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package -Installer -OutputDir .\artifacts -Version 1.4.0
 #
 # -Package дополнительно собирает ZIP-комплект в $OutputDir
 # (по умолчанию C:\Users\Public\RadioTray-Win11).
@@ -19,7 +19,7 @@ param(
     [switch]$Package,
     [switch]$Installer,
     [string]$OutputDir = "C:\Users\Public\RadioTray-Win11",
-    [string]$Version = "1.3.0"
+    [string]$Version = "1.4.0"
 )
 
 $ErrorActionPreference = "Stop"
