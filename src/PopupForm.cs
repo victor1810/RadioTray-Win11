@@ -43,6 +43,8 @@ namespace RadioTrayWin11
         private NeonVolumeBar _volumeBar;
         private Label _volumeLabel;
         private StationListBox _list;
+        private NeonVScrollBar _listScroll;
+        private Panel _listHost;
         private Label _emptyLabel;
         private readonly ToolTip _tips;
         private readonly ContextMenuStrip _stationMenu;
@@ -168,18 +170,18 @@ namespace RadioTrayWin11
             _playButton = new NeonGlyphButton("\uE768", 15f, new Size(48, 42),
                 true, PopupPalette.Cyan, delegate { _app.TogglePlayPause(); });
             _playButton.Margin = new Padding(0, 0, 6, 0);
-            _stopButton = new NeonGlyphButton("\uE71A", 12.5f, new Size(38, 36),
-                false, PopupPalette.Cyan, delegate { _app.StopPlayback(); });
-            _stopButton.Margin = new Padding(0, 3, 6, 0);
-            _copyButton = new NeonGlyphButton("\uE8C8", 12.5f, new Size(38, 36),
-                false, PopupPalette.Cyan, delegate { _app.CopyCurrentTitle(); });
-            _copyButton.Margin = new Padding(0, 3, 6, 0);
-            _downloadButton = new NeonGlyphButton("\uE896", 12.5f, new Size(38, 36),
-                false, PopupPalette.Cyan, delegate { _app.DownloadCurrentTitle(); });
-            _downloadButton.Margin = new Padding(0, 3, 6, 0);
-            _recordButton = new NeonGlyphButton("\uE7C8", 12.5f, new Size(38, 36),
-                false, PopupPalette.Danger, delegate { _app.ToggleRecording(); });
-            _recordButton.Margin = new Padding(0, 3, 6, 0);
+            _stopButton = new NeonGlyphButton("\uE71A", 15f, new Size(48, 42),
+                true, PopupPalette.Cyan, delegate { _app.StopPlayback(); });
+            _stopButton.Margin = new Padding(0, 0, 6, 0);
+            _copyButton = new NeonGlyphButton("\uE8C8", 15f, new Size(48, 42),
+                true, PopupPalette.Cyan, delegate { _app.CopyCurrentTitle(); });
+            _copyButton.Margin = new Padding(0, 0, 6, 0);
+            _downloadButton = new NeonGlyphButton("\uE896", 15f, new Size(48, 42),
+                true, PopupPalette.Cyan, delegate { _app.DownloadCurrentTitle(); });
+            _downloadButton.Margin = new Padding(0, 0, 6, 0);
+            _recordButton = new NeonGlyphButton("\uE7C8", 15f, new Size(48, 42),
+                true, PopupPalette.Cyan, delegate { _app.ToggleRecording(); });
+            _recordButton.Margin = new Padding(0, 0, 6, 0);
 
             panel.Controls.Add(_playButton);
             panel.Controls.Add(_stopButton);
@@ -202,8 +204,8 @@ namespace RadioTrayWin11
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 44));
 
-            _muteButton = new NeonGlyphButton("\uE767", 12f, new Size(36, 34),
-                false, PopupPalette.Cyan, delegate { _app.ToggleMute(); });
+            _muteButton = new NeonGlyphButton("\uE767", 13f, new Size(40, 36),
+                true, PopupPalette.Cyan, delegate { _app.ToggleMute(); });
             _muteButton.Dock = DockStyle.Fill;
             _muteButton.Margin = new Padding(0);
 
@@ -242,6 +244,10 @@ namespace RadioTrayWin11
             header.Padding = new Padding(8, 0, 0, 0);
             header.BackColor = PopupPalette.Surface;
 
+            _listHost = new Panel();
+            _listHost.Dock = DockStyle.Fill;
+            _listHost.BackColor = PopupPalette.Surface;
+
             _list = new StationListBox();
             _list.Dock = DockStyle.Fill;
             _list.BackColor = PopupPalette.Surface;
@@ -251,6 +257,7 @@ namespace RadioTrayWin11
             _list.ItemHeight = 34;
             _list.IntegralHeight = false;
             _list.Margin = new Padding(0);
+            _list.ScrollAlwaysVisible = false;
             _list.DrawItem += DrawStationItem;
             _list.DoubleClick += delegate { PlaySelectedStation(); };
             _list.KeyDown += delegate(object sender, KeyEventArgs e)
@@ -278,6 +285,24 @@ namespace RadioTrayWin11
                     }
                 }
             };
+            _list.Resize += delegate { SyncListScroll(); };
+            _list.SelectedIndexChanged += delegate { SyncListScroll(); };
+            _list.ScrollChanged += delegate { SyncListScroll(); };
+
+            _listScroll = new NeonVScrollBar();
+            _listScroll.Dock = DockStyle.Right;
+            _listScroll.Width = 8;
+            _listScroll.Visible = false;
+            _listScroll.ValueChanged += delegate
+            {
+                if (_list == null) return;
+                int top = _listScroll.Value;
+                if (top < 0) top = 0;
+                if (top < _list.Items.Count)
+                {
+                    _list.TopIndex = top;
+                }
+            };
 
             _emptyLabel = Ui.Label("Список станций пуст.\nОткройте настройки и добавьте станции.", 9f, false, PopupPalette.SubText);
             _emptyLabel.Dock = DockStyle.Fill;
@@ -285,7 +310,9 @@ namespace RadioTrayWin11
             _emptyLabel.BackColor = PopupPalette.Surface;
             _emptyLabel.Visible = false;
 
-            panel.Controls.Add(_list);
+            _listHost.Controls.Add(_list);
+            _listHost.Controls.Add(_listScroll);
+            panel.Controls.Add(_listHost);
             panel.Controls.Add(_emptyLabel);
             panel.Controls.Add(header);
             _emptyLabel.BringToFront();
@@ -307,10 +334,13 @@ namespace RadioTrayWin11
 
             LinkLabel settings = Ui.Link("Настройки", delegate { OpenSettings(false); });
             settings.Anchor = AnchorStyles.Left;
+            StyleFooterLink(settings);
             LinkLabel search = Ui.Link("Поиск станций", delegate { OpenSettings(true); });
             search.Anchor = AnchorStyles.None;
+            StyleFooterLink(search);
             LinkLabel exit = Ui.Link("Выход", delegate { _app.ExitApp(); });
             exit.Anchor = AnchorStyles.Right;
+            StyleFooterLink(exit);
 
             panel.Controls.Add(settings, 0, 0);
             panel.Controls.Add(search, 1, 0);
@@ -322,6 +352,15 @@ namespace RadioTrayWin11
         {
             Hide();
             _app.ShowSettings(searchTab);
+        }
+
+        private static void StyleFooterLink(LinkLabel link)
+        {
+            if (link == null) return;
+            link.LinkColor = PopupPalette.SubText;
+            link.ActiveLinkColor = PopupPalette.Cyan;
+            link.VisitedLinkColor = PopupPalette.SubText;
+            link.BackColor = Color.Transparent;
         }
 
         private void PopupMouseWheel(object sender, MouseEventArgs e)
@@ -604,11 +643,32 @@ namespace RadioTrayWin11
 
             bool empty = _list.Items.Count == 0;
             _list.Visible = !empty;
+            if (_listScroll != null) _listScroll.Visible = !empty;
             _emptyLabel.Visible = empty;
             if (empty)
             {
                 _emptyLabel.BringToFront();
             }
+            SyncListScroll();
+        }
+
+        private void SyncListScroll()
+        {
+            if (_list == null || _listScroll == null || _list.IsDisposed || _listScroll.IsDisposed)
+            {
+                return;
+            }
+            int count = _list.Items.Count;
+            int visible = Math.Max(1, _list.ClientSize.Height / Math.Max(1, _list.ItemHeight));
+            int max = Math.Max(0, count - visible);
+            _listScroll.Maximum = max;
+            _listScroll.LargeChange = Math.Max(1, visible);
+            int top = _list.TopIndex;
+            if (top < 0) top = 0;
+            if (top > max) top = max;
+            _listScroll.Value = top;
+            bool show = !(_emptyLabel != null && _emptyLabel.Visible) && max > 0;
+            _listScroll.Visible = show;
         }
 
         public void AdjustVolumeFromWheel(int delta)
@@ -733,10 +793,156 @@ namespace RadioTrayWin11
 
         private class StationListBox : ListBox
         {
+            private const int WS_VSCROLL = 0x00200000;
+            private const int WM_VSCROLL = 0x0115;
+            private const int WM_MOUSEWHEEL = 0x020A;
+            private const int WM_KEYDOWN = 0x0100;
+            public event EventHandler ScrollChanged;
+
             public StationListBox()
             {
                 DoubleBuffered = true;
                 SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
+            }
+
+            protected override CreateParams CreateParams
+            {
+                get
+                {
+                    CreateParams cp = base.CreateParams;
+                    cp.Style &= ~WS_VSCROLL;
+                    return cp;
+                }
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+                if (m.Msg == WM_VSCROLL || m.Msg == WM_MOUSEWHEEL || m.Msg == WM_KEYDOWN)
+                {
+                    EventHandler handler = ScrollChanged;
+                    if (handler != null) handler(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        private class NeonVScrollBar : Control
+        {
+            private int _value;
+            private int _maximum;
+            private int _largeChange = 1;
+            private bool _dragging;
+            private int _dragOffset;
+            public event EventHandler ValueChanged;
+
+            public NeonVScrollBar()
+            {
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                         ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+                BackColor = PopupPalette.Surface;
+                Cursor = Cursors.Hand;
+                TabStop = false;
+            }
+
+            public int Maximum
+            {
+                get { return _maximum; }
+                set { _maximum = Math.Max(0, value); if (_value > _maximum) _value = _maximum; Invalidate(); }
+            }
+
+            public int LargeChange
+            {
+                get { return _largeChange; }
+                set { _largeChange = Math.Max(1, value); Invalidate(); }
+            }
+
+            public int Value
+            {
+                get { return _value; }
+                set
+                {
+                    int v = Math.Max(0, Math.Min(_maximum, value));
+                    if (_value == v) return;
+                    _value = v;
+                    Invalidate();
+                    EventHandler handler = ValueChanged;
+                    if (handler != null) handler(this, EventArgs.Empty);
+                }
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (SolidBrush bg = new SolidBrush(PopupPalette.Surface))
+                {
+                    e.Graphics.FillRectangle(bg, ClientRectangle);
+                }
+                if (_maximum <= 0 || Height <= 4) return;
+
+                Rectangle thumb = GetThumbRect();
+                Color c1 = Color.FromArgb(160, PopupPalette.Cyan);
+                Color c2 = Color.FromArgb(160, PopupPalette.Purple);
+                using (GraphicsPath path = Ui.RoundPath(thumb, 3))
+                using (LinearGradientBrush brush = new LinearGradientBrush(thumb, c1, c2, LinearGradientMode.Vertical))
+                {
+                    e.Graphics.FillPath(brush, path);
+                }
+                using (GraphicsPath glowPath = Ui.RoundPath(new Rectangle(thumb.X - 1, thumb.Y, thumb.Width + 2, thumb.Height), 3))
+                using (Pen glow = new Pen(Color.FromArgb(40, PopupPalette.Cyan), 2f))
+                {
+                    e.Graphics.DrawPath(glow, glowPath);
+                }
+            }
+
+            private Rectangle GetThumbRect()
+            {
+                int trackH = Math.Max(1, Height - 4);
+                int total = _maximum + _largeChange;
+                int thumbH = Math.Max(18, (int)Math.Round(trackH * (_largeChange / (float)Math.Max(1, total))));
+                if (thumbH > trackH) thumbH = trackH;
+                int travel = Math.Max(1, trackH - thumbH);
+                int y = 2 + (int)Math.Round(travel * (_value / (float)Math.Max(1, _maximum)));
+                int w = Math.Max(4, Width - 4);
+                return new Rectangle((Width - w) / 2, y, w, thumbH);
+            }
+
+            protected override void OnMouseDown(MouseEventArgs e)
+            {
+                if (e.Button != MouseButtons.Left || _maximum <= 0) { base.OnMouseDown(e); return; }
+                Rectangle thumb = GetThumbRect();
+                if (thumb.Contains(e.Location))
+                {
+                    _dragging = true;
+                    _dragOffset = e.Y - thumb.Y;
+                    Capture = true;
+                }
+                else
+                {
+                    Value = e.Y < thumb.Y ? Value - _largeChange : Value + _largeChange;
+                }
+                base.OnMouseDown(e);
+            }
+
+            protected override void OnMouseMove(MouseEventArgs e)
+            {
+                if (_dragging)
+                {
+                    int trackH = Math.Max(1, Height - 4);
+                    int total = _maximum + _largeChange;
+                    int thumbH = Math.Max(18, (int)Math.Round(trackH * (_largeChange / (float)Math.Max(1, total))));
+                    int travel = Math.Max(1, trackH - thumbH);
+                    int y = e.Y - _dragOffset - 2;
+                    float ratio = y / (float)travel;
+                    Value = (int)Math.Round(ratio * _maximum);
+                }
+                base.OnMouseMove(e);
+            }
+
+            protected override void OnMouseUp(MouseEventArgs e)
+            {
+                _dragging = false;
+                Capture = false;
+                base.OnMouseUp(e);
             }
         }
 
