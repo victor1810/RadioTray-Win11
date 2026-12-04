@@ -7,25 +7,25 @@ using System.Windows.Forms;
 namespace RadioTrayWin11
 {
     /// <summary>
-    /// Панель всегда оформляется в тёмной «неоновой» гамме, независимо от
-    /// системной темы: неон используется только как акцент, не как заливка.
+    /// Неоновая палитра главной панели. Следует за Ui.Dark, сохраняя тот же
+    /// минималистичный стиль: неон только как акцент, без ярких заливок.
     /// </summary>
     internal static class PopupPalette
     {
-        public static readonly Color Bg = Color.FromArgb(11, 13, 17);
-        public static readonly Color Surface = Color.FromArgb(18, 21, 26);
-        public static readonly Color SurfaceHover = Color.FromArgb(27, 31, 38);
-        public static readonly Color Text = Color.FromArgb(232, 237, 243);
-        public static readonly Color SubText = Color.FromArgb(142, 152, 166);
-        public static readonly Color Border = Color.FromArgb(36, 43, 52);
-        public static readonly Color Divider = Color.FromArgb(38, 51, 62);
-        public static readonly Color Icon = Color.FromArgb(178, 187, 198);
-        public static readonly Color Disabled = Color.FromArgb(85, 94, 105);
-        public static readonly Color Cyan = Color.FromArgb(34, 211, 238);
-        public static readonly Color Purple = Color.FromArgb(168, 85, 247);
-        public static readonly Color Paused = Color.FromArgb(129, 140, 248);
-        public static readonly Color Warning = Color.FromArgb(240, 180, 41);
-        public static readonly Color Danger = Color.FromArgb(255, 82, 99);
+        public static Color Bg { get { return Ui.Dark ? Color.FromArgb(11, 13, 17) : Color.FromArgb(242, 244, 248); } }
+        public static Color Surface { get { return Ui.Dark ? Color.FromArgb(18, 21, 26) : Color.FromArgb(255, 255, 255); } }
+        public static Color SurfaceHover { get { return Ui.Dark ? Color.FromArgb(27, 31, 38) : Color.FromArgb(235, 240, 246); } }
+        public static Color Text { get { return Ui.Dark ? Color.FromArgb(232, 237, 243) : Color.FromArgb(28, 36, 48); } }
+        public static Color SubText { get { return Ui.Dark ? Color.FromArgb(142, 152, 166) : Color.FromArgb(96, 108, 124); } }
+        public static Color Border { get { return Ui.Dark ? Color.FromArgb(36, 43, 52) : Color.FromArgb(210, 218, 228); } }
+        public static Color Divider { get { return Ui.Dark ? Color.FromArgb(38, 51, 62) : Color.FromArgb(214, 224, 235); } }
+        public static Color Icon { get { return Ui.Dark ? Color.FromArgb(178, 187, 198) : Color.FromArgb(88, 100, 116); } }
+        public static Color Disabled { get { return Ui.Dark ? Color.FromArgb(85, 94, 105) : Color.FromArgb(160, 170, 182); } }
+        public static Color Cyan { get { return Ui.Dark ? Color.FromArgb(34, 211, 238) : Color.FromArgb(0, 163, 196); } }
+        public static Color Purple { get { return Ui.Dark ? Color.FromArgb(168, 85, 247) : Color.FromArgb(124, 58, 237); } }
+        public static Color Paused { get { return Ui.Dark ? Color.FromArgb(129, 140, 248) : Color.FromArgb(99, 102, 241); } }
+        public static Color Warning { get { return Ui.Dark ? Color.FromArgb(240, 180, 41) : Color.FromArgb(217, 119, 6); } }
+        public static Color Danger { get { return Ui.Dark ? Color.FromArgb(255, 82, 99) : Color.FromArgb(220, 38, 38); } }
     }
 
     public class PopupForm : Form
@@ -432,7 +432,7 @@ namespace RadioTrayWin11
                 using (GraphicsPath glow = Ui.RoundPath(new Rectangle(
                     e.Bounds.X + 2, e.Bounds.Y + 2,
                     e.Bounds.Width - 4, e.Bounds.Height - 4), 8))
-                using (Pen glowPen = new Pen(Color.FromArgb(128, PopupPalette.Cyan), 3f))
+                using (Pen glowPen = new Pen(Color.FromArgb(Ui.Dark ? 128 : 90, PopupPalette.Cyan), 3f))
                 {
                     glowPen.LineJoin = LineJoin.Round;
                     e.Graphics.DrawPath(glowPen, glow);
@@ -440,7 +440,7 @@ namespace RadioTrayWin11
                 using (GraphicsPath glowInner = Ui.RoundPath(new Rectangle(
                     e.Bounds.X + 3, e.Bounds.Y + 3,
                     e.Bounds.Width - 6, e.Bounds.Height - 6), 8))
-                using (Pen glowPen2 = new Pen(Color.FromArgb(70, PopupPalette.Purple), 2f))
+                using (Pen glowPen2 = new Pen(Color.FromArgb(Ui.Dark ? 70 : 55, PopupPalette.Purple), 2f))
                 {
                     glowPen2.LineJoin = LineJoin.Round;
                     e.Graphics.DrawPath(glowPen2, glowInner);
@@ -497,8 +497,6 @@ namespace RadioTrayWin11
 
         public void ApplyTheme()
         {
-            // Панель намеренно остаётся в тёмной неоновой гамме, но реагирует на
-            // событие смены темы (например, чтобы подхватить обновлённые состояния).
             BackColor = PopupPalette.Bg;
             ApplyPaletteToControl(this);
             if (_list != null)
@@ -506,6 +504,11 @@ namespace RadioTrayWin11
                 _list.BackColor = PopupPalette.Surface;
                 _list.ForeColor = PopupPalette.Text;
                 _list.Invalidate();
+            }
+            if (_listScroll != null)
+            {
+                _listScroll.BackColor = PopupPalette.Surface;
+                _listScroll.Invalidate();
             }
             if (_emptyLabel != null)
             {
@@ -768,7 +771,7 @@ namespace RadioTrayWin11
             Rectangle bounds = new Rectangle(0, 0, Width - 1, Height - 1);
             using (GraphicsPath path = Ui.RoundPath(bounds, 14))
             {
-                using (Pen glow = new Pen(Color.FromArgb(30, PopupPalette.Cyan), 3f))
+                using (Pen glow = new Pen(Color.FromArgb(Ui.Dark ? 30 : 18, PopupPalette.Cyan), 3f))
                 {
                     glow.LineJoin = LineJoin.Round;
                     e.Graphics.DrawPath(glow, path);
@@ -991,36 +994,36 @@ namespace RadioTrayWin11
                 bool danger = neon.ToArgb() == PopupPalette.Danger.ToArgb();
 
                 Color fill = PopupPalette.Bg;
-                Color border = _primary ? neon : Color.FromArgb(110, 120, 132);
+                Color border = _primary ? neon : (Ui.Dark ? Color.FromArgb(110, 120, 132) : Color.FromArgb(150, 162, 178));
                 Color foreground = _primary ? neon : PopupPalette.Icon;
-                Color glow = Color.FromArgb(_primary ? 72 : 36, neon);
+                Color glow = Color.FromArgb(_primary ? (Ui.Dark ? 72 : 40) : (Ui.Dark ? 36 : 20), neon);
 
                 if (!Enabled)
                 {
-                    border = Color.FromArgb(60, 70, 82);
+                    border = Ui.Dark ? Color.FromArgb(60, 70, 82) : Color.FromArgb(190, 198, 208);
                     foreground = PopupPalette.Disabled;
                     glow = Color.Transparent;
                 }
                 else if (_pressed)
                 {
-                    fill = Color.FromArgb(28, 34, 42);
+                    fill = Ui.Dark ? Color.FromArgb(28, 34, 42) : Color.FromArgb(224, 232, 242);
                     border = Color.FromArgb(220, neon);
-                    foreground = _primary ? Color.FromArgb(230, neon) : PopupPalette.Text;
-                    glow = Color.FromArgb(92, neon);
+                    foreground = _primary ? Color.FromArgb(Ui.Dark ? 230 : 255, neon) : PopupPalette.Text;
+                    glow = Color.FromArgb(Ui.Dark ? 92 : 55, neon);
                 }
                 else if (_hover)
                 {
-                    fill = Color.FromArgb(22, 28, 36);
+                    fill = Ui.Dark ? Color.FromArgb(22, 28, 36) : Color.FromArgb(232, 238, 246);
                     border = _primary ? Color.FromArgb(255, neon) : PopupPalette.Text;
                     foreground = _primary ? neon : PopupPalette.Text;
-                    glow = Color.FromArgb(_primary ? 100 : 55, neon);
+                    glow = Color.FromArgb(_primary ? (Ui.Dark ? 100 : 60) : (Ui.Dark ? 55 : 30), neon);
                 }
 
                 if (danger && Enabled && !_primary)
                 {
                     border = Color.FromArgb(_hover || _pressed ? 230 : 150, neon);
                     foreground = _hover || _pressed ? neon : PopupPalette.Icon;
-                    glow = Color.FromArgb(_hover || _pressed ? 70 : 24, neon);
+                    glow = Color.FromArgb(_hover || _pressed ? (Ui.Dark ? 70 : 40) : (Ui.Dark ? 24 : 14), neon);
                 }
 
                 using (GraphicsPath path = Ui.RoundPath(r, 10))
@@ -1119,7 +1122,7 @@ namespace RadioTrayWin11
                 int radius = 2;
 
                 using (GraphicsPath trackPath = Ui.RoundPath(track, radius))
-                using (SolidBrush trackBrush = new SolidBrush(Color.FromArgb(44, 52, 64)))
+                using (SolidBrush trackBrush = new SolidBrush(Ui.Dark ? Color.FromArgb(44, 52, 64) : Color.FromArgb(210, 218, 228)))
                 {
                     e.Graphics.FillPath(trackBrush, trackPath);
                 }
@@ -1137,7 +1140,7 @@ namespace RadioTrayWin11
                     {
                         e.Graphics.FillPath(fillBrush, fillPath);
                     }
-                    using (Pen glow = new Pen(Color.FromArgb(55, PopupPalette.Cyan), 3f))
+                    using (Pen glow = new Pen(Color.FromArgb(Ui.Dark ? 55 : 35, PopupPalette.Cyan), 3f))
                     {
                         e.Graphics.DrawLine(glow, track.X + 1, cy, track.X + fillWidth, cy);
                     }
@@ -1146,15 +1149,15 @@ namespace RadioTrayWin11
                 int thumbX = track.X + (int)Math.Round(track.Width * ratio);
                 int thumbR = 6;
                 Rectangle thumb = new Rectangle(thumbX - thumbR, cy - thumbR, thumbR * 2, thumbR * 2);
-                using (SolidBrush glowBrush = new SolidBrush(Color.FromArgb(60, PopupPalette.Cyan)))
+                using (SolidBrush glowBrush = new SolidBrush(Color.FromArgb(Ui.Dark ? 60 : 35, PopupPalette.Cyan)))
                 {
                     e.Graphics.FillEllipse(glowBrush, thumb.X - 3, thumb.Y - 3, thumb.Width + 6, thumb.Height + 6);
                 }
-                using (SolidBrush thumbBrush = new SolidBrush(Color.FromArgb(230, 242, 248)))
+                using (SolidBrush thumbBrush = new SolidBrush(Ui.Dark ? Color.FromArgb(230, 242, 248) : Color.White))
                 {
                     e.Graphics.FillEllipse(thumbBrush, thumb);
                 }
-                using (Pen ring = new Pen(Color.FromArgb(170, PopupPalette.Cyan), 1.5f))
+                using (Pen ring = new Pen(Color.FromArgb(Ui.Dark ? 170 : 190, PopupPalette.Cyan), 1.5f))
                 {
                     e.Graphics.DrawEllipse(ring, thumb);
                 }
