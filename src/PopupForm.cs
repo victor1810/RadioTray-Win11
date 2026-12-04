@@ -968,11 +968,15 @@ namespace RadioTrayWin11
                 Font = Ui.GlyphFont(fontSize);
                 FlatStyle = FlatStyle.Flat;
                 FlatAppearance.BorderSize = 0;
+                FlatAppearance.MouseOverBackColor = Color.Transparent;
+                FlatAppearance.MouseDownBackColor = Color.Transparent;
                 UseVisualStyleBackColor = false;
                 TabStop = false;
                 Cursor = Cursors.Hand;
                 SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
-                         ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+                         ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
+                         ControlStyles.SupportsTransparentBackColor, true);
+                BackColor = Color.Transparent;
                 if (onClick != null)
                 {
                     Click += onClick;
@@ -986,9 +990,18 @@ namespace RadioTrayWin11
                 Invalidate();
             }
 
+            protected override void OnPaintBackground(PaintEventArgs pevent)
+            {
+                // Фон рисуется в OnPaint, чтобы углы скруглённого контура не
+                // оставляли артефакты цвета системного BackColor.
+            }
+
             protected override void OnPaint(PaintEventArgs e)
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                Color canvas = Parent != null ? Parent.BackColor : PopupPalette.Bg;
+                e.Graphics.Clear(canvas);
                 Rectangle r = new Rectangle(1, 1, Width - 2, Height - 2);
                 Color neon = _neon.IsEmpty ? PopupPalette.Cyan : _neon;
                 bool danger = neon.ToArgb() == PopupPalette.Danger.ToArgb();
