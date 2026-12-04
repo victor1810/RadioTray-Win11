@@ -6,6 +6,28 @@ using System.Windows.Forms;
 
 namespace RadioTrayWin11
 {
+    /// <summary>
+    /// Панель всегда оформляется в тёмной «неоновой» гамме, независимо от
+    /// системной темы: неон используется только как акцент, не как заливка.
+    /// </summary>
+    internal static class PopupPalette
+    {
+        public static readonly Color Bg = Color.FromArgb(11, 13, 17);
+        public static readonly Color Surface = Color.FromArgb(18, 21, 26);
+        public static readonly Color SurfaceHover = Color.FromArgb(27, 31, 38);
+        public static readonly Color Text = Color.FromArgb(232, 237, 243);
+        public static readonly Color SubText = Color.FromArgb(142, 152, 166);
+        public static readonly Color Border = Color.FromArgb(36, 43, 52);
+        public static readonly Color Divider = Color.FromArgb(38, 51, 62);
+        public static readonly Color Icon = Color.FromArgb(178, 187, 198);
+        public static readonly Color Disabled = Color.FromArgb(85, 94, 105);
+        public static readonly Color Cyan = Color.FromArgb(34, 211, 238);
+        public static readonly Color Purple = Color.FromArgb(168, 85, 247);
+        public static readonly Color Paused = Color.FromArgb(129, 140, 248);
+        public static readonly Color Warning = Color.FromArgb(240, 180, 41);
+        public static readonly Color Danger = Color.FromArgb(255, 82, 99);
+    }
+
     public class PopupForm : Form
     {
         private readonly TrayApp _app;
@@ -18,7 +40,7 @@ namespace RadioTrayWin11
         private Button _downloadButton;
         private Button _recordButton;
         private Button _muteButton;
-        private TrackBar _volumeBar;
+        private NeonVolumeBar _volumeBar;
         private Label _volumeLabel;
         private StationListBox _list;
         private Label _emptyLabel;
@@ -42,7 +64,7 @@ namespace RadioTrayWin11
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
             Size = new Size(384, 556);
-            BackColor = Ui.Bg;
+            BackColor = PopupPalette.Bg;
             Padding = new Padding(14);
             DoubleBuffered = true;
             KeyPreview = true;
@@ -52,7 +74,7 @@ namespace RadioTrayWin11
 
             TableLayoutPanel root = new TableLayoutPanel();
             root.Dock = DockStyle.Fill;
-            root.BackColor = Ui.Bg;
+            root.BackColor = PopupPalette.Bg;
             root.ColumnCount = 1;
             root.RowCount = 5;
             root.Margin = new Padding(0);
@@ -102,7 +124,7 @@ namespace RadioTrayWin11
         {
             TableLayoutPanel panel = new TableLayoutPanel();
             panel.Dock = DockStyle.Fill;
-            panel.BackColor = Ui.Bg;
+            panel.BackColor = PopupPalette.Bg;
             panel.ColumnCount = 1;
             panel.RowCount = 3;
             panel.Margin = new Padding(0);
@@ -110,16 +132,16 @@ namespace RadioTrayWin11
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
 
-            Label station = Ui.Label(AppInfo.Name, 13f, true, Ui.Text);
+            Label station = Ui.Label(AppInfo.Name, 13f, true, PopupPalette.Text);
             station.Font = Ui.SemiboldFont(13f);
             station.Dock = DockStyle.Fill;
             station.Margin = new Padding(0);
 
-            Label title = Ui.Label("", 9.5f, false, Ui.SubText);
+            Label title = Ui.Label("", 9.5f, false, PopupPalette.SubText);
             title.Dock = DockStyle.Fill;
             title.Margin = new Padding(0);
 
-            Label status = Ui.Label("Остановлено", 8.5f, false, Ui.SubText);
+            Label status = Ui.Label("Остановлено", 8.5f, false, PopupPalette.SubText);
             status.Dock = DockStyle.Fill;
             status.Margin = new Padding(0);
 
@@ -137,22 +159,27 @@ namespace RadioTrayWin11
         {
             FlowLayoutPanel panel = new FlowLayoutPanel();
             panel.Dock = DockStyle.Fill;
-            panel.BackColor = Ui.Bg;
+            panel.BackColor = PopupPalette.Bg;
             panel.FlowDirection = FlowDirection.LeftToRight;
             panel.WrapContents = false;
             panel.Margin = new Padding(0);
-            panel.Padding = new Padding(0, 6, 0, 0);
+            panel.Padding = new Padding(2, 4, 0, 0);
 
-            _playButton = Ui.GlyphButton("\uE768", null, delegate { _app.TogglePlayPause(); }, true);
-            _playButton.Margin = new Padding(0, 0, 8, 0);
-            _stopButton = Ui.GlyphButton("\uE71A", null, delegate { _app.StopPlayback(); }, false);
-            _stopButton.Margin = new Padding(0, 3, 8, 0);
-            _copyButton = Ui.GlyphButton("\uE8C8", null, delegate { _app.CopyCurrentTitle(); }, false);
-            _copyButton.Margin = new Padding(0, 3, 8, 0);
-            _downloadButton = Ui.GlyphButton("\uE896", null, delegate { _app.DownloadCurrentTitle(); }, false);
-            _downloadButton.Margin = new Padding(0, 3, 8, 0);
-            _recordButton = Ui.GlyphButton("\uE7C8", null, delegate { _app.ToggleRecording(); }, false);
-            _recordButton.Margin = new Padding(0, 3, 8, 0);
+            _playButton = new NeonGlyphButton("\uE768", 15f, new Size(48, 42),
+                true, PopupPalette.Cyan, delegate { _app.TogglePlayPause(); });
+            _playButton.Margin = new Padding(0, 0, 6, 0);
+            _stopButton = new NeonGlyphButton("\uE71A", 12.5f, new Size(38, 36),
+                false, PopupPalette.Cyan, delegate { _app.StopPlayback(); });
+            _stopButton.Margin = new Padding(0, 3, 6, 0);
+            _copyButton = new NeonGlyphButton("\uE8C8", 12.5f, new Size(38, 36),
+                false, PopupPalette.Cyan, delegate { _app.CopyCurrentTitle(); });
+            _copyButton.Margin = new Padding(0, 3, 6, 0);
+            _downloadButton = new NeonGlyphButton("\uE896", 12.5f, new Size(38, 36),
+                false, PopupPalette.Cyan, delegate { _app.DownloadCurrentTitle(); });
+            _downloadButton.Margin = new Padding(0, 3, 6, 0);
+            _recordButton = new NeonGlyphButton("\uE7C8", 12.5f, new Size(38, 36),
+                false, PopupPalette.Danger, delegate { _app.ToggleRecording(); });
+            _recordButton.Margin = new Padding(0, 3, 6, 0);
 
             panel.Controls.Add(_playButton);
             panel.Controls.Add(_stopButton);
@@ -166,32 +193,23 @@ namespace RadioTrayWin11
         {
             TableLayoutPanel panel = new TableLayoutPanel();
             panel.Dock = DockStyle.Fill;
-            panel.BackColor = Ui.Bg;
+            panel.BackColor = PopupPalette.Bg;
             panel.ColumnCount = 3;
             panel.RowCount = 1;
             panel.Margin = new Padding(0);
             panel.Padding = new Padding(0, 3, 0, 0);
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 38));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 40));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 44));
 
-            _muteButton = Ui.GlyphButton("\uE767", null, delegate { _app.ToggleMute(); }, false);
-            _muteButton.Size = new Size(34, 30);
+            _muteButton = new NeonGlyphButton("\uE767", 12f, new Size(36, 34),
+                false, PopupPalette.Cyan, delegate { _app.ToggleMute(); });
             _muteButton.Dock = DockStyle.Fill;
             _muteButton.Margin = new Padding(0);
 
-            _volumeBar = new TrackBar();
-            _volumeBar.Minimum = 0;
-            _volumeBar.Maximum = 100;
-            _volumeBar.TickFrequency = 5;
-            _volumeBar.SmallChange = 5;
-            _volumeBar.LargeChange = 10;
-            _volumeBar.TickStyle = TickStyle.None;
-            _volumeBar.AutoSize = false;
+            _volumeBar = new NeonVolumeBar();
             _volumeBar.Dock = DockStyle.Fill;
-            _volumeBar.Height = 28;
-            _volumeBar.BackColor = Ui.Bg;
-            _volumeBar.Margin = new Padding(4, 2, 4, 2);
+            _volumeBar.Margin = new Padding(6, 2, 6, 2);
             _volumeBar.ValueChanged += delegate
             {
                 if (!_updating)
@@ -200,7 +218,7 @@ namespace RadioTrayWin11
                 }
             };
 
-            _volumeLabel = Ui.Label("50%", 8.5f, false, Ui.SubText);
+            _volumeLabel = Ui.Label("50%", 8.5f, false, PopupPalette.SubText);
             _volumeLabel.Dock = DockStyle.Fill;
             _volumeLabel.TextAlign = ContentAlignment.MiddleRight;
             _volumeLabel.Margin = new Padding(0);
@@ -215,19 +233,19 @@ namespace RadioTrayWin11
         {
             Panel panel = new Panel();
             panel.Dock = DockStyle.Fill;
-            panel.BackColor = Ui.Surface;
+            panel.BackColor = PopupPalette.Surface;
             panel.Margin = new Padding(0, 8, 0, 8);
 
-            Label header = Ui.Label("Мои станции", 9f, false, Ui.SubText);
+            Label header = Ui.Label("Мои станции", 9f, false, PopupPalette.SubText);
             header.Dock = DockStyle.Top;
             header.Height = 24;
             header.Padding = new Padding(8, 0, 0, 0);
-            header.BackColor = Ui.Surface;
+            header.BackColor = PopupPalette.Surface;
 
             _list = new StationListBox();
             _list.Dock = DockStyle.Fill;
-            _list.BackColor = Ui.Surface;
-            _list.ForeColor = Ui.Text;
+            _list.BackColor = PopupPalette.Surface;
+            _list.ForeColor = PopupPalette.Text;
             _list.BorderStyle = BorderStyle.None;
             _list.DrawMode = DrawMode.OwnerDrawFixed;
             _list.ItemHeight = 34;
@@ -261,10 +279,10 @@ namespace RadioTrayWin11
                 }
             };
 
-            _emptyLabel = Ui.Label("Список станций пуст.\nОткройте настройки и добавьте станции.", 9f, false, Ui.SubText);
+            _emptyLabel = Ui.Label("Список станций пуст.\nОткройте настройки и добавьте станции.", 9f, false, PopupPalette.SubText);
             _emptyLabel.Dock = DockStyle.Fill;
             _emptyLabel.TextAlign = ContentAlignment.MiddleCenter;
-            _emptyLabel.BackColor = Ui.Surface;
+            _emptyLabel.BackColor = PopupPalette.Surface;
             _emptyLabel.Visible = false;
 
             panel.Controls.Add(_list);
@@ -278,7 +296,7 @@ namespace RadioTrayWin11
         {
             TableLayoutPanel panel = new TableLayoutPanel();
             panel.Dock = DockStyle.Fill;
-            panel.BackColor = Ui.Bg;
+            panel.BackColor = PopupPalette.Bg;
             panel.ColumnCount = 3;
             panel.RowCount = 1;
             panel.Margin = new Padding(0);
@@ -354,9 +372,15 @@ namespace RadioTrayWin11
                 return;
             }
 
-            bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             bool current = IsCurrent(st);
-            Color background = selected ? Ui.SurfaceHover : Ui.Surface;
+            bool paused = current && _app.Player.State == PlaybackState.Paused;
+            bool loading = current && _app.Player.State == PlaybackState.Loading;
+            Color background = PopupPalette.Surface;
+            if ((e.State & DrawItemState.Selected) == DrawItemState.Selected || current)
+            {
+                background = PopupPalette.SurfaceHover;
+            }
             using (SolidBrush brush = new SolidBrush(background))
             {
                 e.Graphics.FillRectangle(brush, e.Bounds);
@@ -364,35 +388,57 @@ namespace RadioTrayWin11
 
             if (current)
             {
-                bool paused = _app.Player.State == PlaybackState.Paused;
-                string glyph = paused ? "\uE769" : "\uE768";
+                using (GraphicsPath glow = Ui.RoundPath(new Rectangle(
+                    e.Bounds.X + 2, e.Bounds.Y + 2,
+                    e.Bounds.Width - 4, e.Bounds.Height - 4), 8))
+                using (Pen glowPen = new Pen(Color.FromArgb(128, PopupPalette.Cyan), 3f))
+                {
+                    glowPen.LineJoin = LineJoin.Round;
+                    e.Graphics.DrawPath(glowPen, glow);
+                }
+                using (GraphicsPath glowInner = Ui.RoundPath(new Rectangle(
+                    e.Bounds.X + 3, e.Bounds.Y + 3,
+                    e.Bounds.Width - 6, e.Bounds.Height - 6), 8))
+                using (Pen glowPen2 = new Pen(Color.FromArgb(70, PopupPalette.Purple), 2f))
+                {
+                    glowPen2.LineJoin = LineJoin.Round;
+                    e.Graphics.DrawPath(glowPen2, glowInner);
+                }
+            }
+
+            if (current)
+            {
+                string glyph = paused ? "\uE769" : (loading ? "\uE895" : "\uE768");
+                Color glyphColor = paused ? PopupPalette.Paused : PopupPalette.Cyan;
                 TextRenderer.DrawText(
                     e.Graphics,
                     glyph,
                     _listGlyph,
-                    new Rectangle(e.Bounds.X + 7, e.Bounds.Y, 22, e.Bounds.Height),
-                    Ui.Accent,
+                    new Rectangle(e.Bounds.X + 7, e.Bounds.Y, 24, e.Bounds.Height),
+                    glyphColor,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             }
 
             Rectangle textBounds = new Rectangle(
-                e.Bounds.X + 32,
+                e.Bounds.X + 34,
                 e.Bounds.Y,
-                e.Bounds.Width - 42,
+                e.Bounds.Width - 44,
                 e.Bounds.Height);
+            Color textColor = current ? PopupPalette.Text : PopupPalette.SubText;
             TextRenderer.DrawText(
                 e.Graphics,
                 st.Name,
                 current ? _listBold : _listFont,
                 textBounds,
-                current ? Ui.Accent : Ui.Text,
+                textColor,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
                 TextFormatFlags.NoPrefix | TextFormatFlags.Left);
 
-            using (Pen pen = new Pen(Ui.Border))
+            using (Pen pen = new Pen(PopupPalette.Divider))
             {
-                e.Graphics.DrawLine(pen, e.Bounds.Left + 8, e.Bounds.Bottom - 1,
-                    e.Bounds.Right - 8, e.Bounds.Bottom - 1);
+                int y = e.Bounds.Bottom - 1;
+                e.Graphics.DrawLine(pen, e.Bounds.Left + 10, y,
+                    e.Bounds.Right - 10, y);
             }
         }
 
@@ -410,77 +456,64 @@ namespace RadioTrayWin11
 
         public void ApplyTheme()
         {
-            BackColor = Ui.Bg;
-            this.Invalidate();
-            foreach (Control c in Controls)
-            {
-                ApplyThemeToControl(c);
-            }
+            // Панель намеренно остаётся в тёмной неоновой гамме, но реагирует на
+            // событие смены темы (например, чтобы подхватить обновлённые состояния).
+            BackColor = PopupPalette.Bg;
+            ApplyPaletteToControl(this);
             if (_list != null)
             {
-                _list.BackColor = Ui.Surface;
-                _list.ForeColor = Ui.Text;
+                _list.BackColor = PopupPalette.Surface;
+                _list.ForeColor = PopupPalette.Text;
                 _list.Invalidate();
             }
-            if (_stationLabel != null) _stationLabel.ForeColor = Ui.Text;
-            if (_titleLabel != null) _titleLabel.ForeColor = Ui.SubText;
-            if (_statusLabel != null) _statusLabel.ForeColor = StateColor(_app.Player.State);
-            Ui.ApplyGlyphButtonStyle(_playButton, true);
-            Ui.ApplyGlyphButtonStyle(_stopButton, false);
-            Ui.ApplyGlyphButtonStyle(_copyButton, false);
-            Ui.ApplyGlyphButtonStyle(_downloadButton, false);
-            Ui.ApplyGlyphButtonStyle(_recordButton, false);
-            Ui.ApplyGlyphButtonStyle(_muteButton, false);
-            if (_volumeBar != null) _volumeBar.BackColor = Ui.Bg;
-            if (_volumeLabel != null) _volumeLabel.ForeColor = Ui.SubText;
-            if (_emptyLabel != null) { _emptyLabel.BackColor = Ui.Surface; _emptyLabel.ForeColor = Ui.SubText; }
+            if (_emptyLabel != null)
+            {
+                _emptyLabel.BackColor = PopupPalette.Surface;
+                _emptyLabel.ForeColor = PopupPalette.SubText;
+            }
             RefreshPlayback();
+            Invalidate(true);
         }
 
-        private void ApplyThemeToControl(Control c)
+        private void ApplyPaletteToControl(Control c)
         {
             if (c == null) return;
             if (c is LinkLabel)
             {
                 LinkLabel link = (LinkLabel)c;
-                link.LinkColor = Ui.Dark ? Color.FromArgb(120, 210, 160) : Color.FromArgb(30, 130, 80);
-                link.ActiveLinkColor = Ui.Accent;
-                link.VisitedLinkColor = link.LinkColor;
+                link.LinkColor = PopupPalette.SubText;
+                link.ActiveLinkColor = PopupPalette.Cyan;
+                link.VisitedLinkColor = PopupPalette.SubText;
                 link.BackColor = Color.Transparent;
             }
-            else if (c is Button)
+            else if (c is NeonGlyphButton)
             {
-                // glyph buttons styled explicitly
+                // styled by control itself
             }
-            else if (c is TrackBar)
+            else if (c is NeonVolumeBar)
             {
-                c.BackColor = Ui.Bg;
+                c.BackColor = PopupPalette.Bg;
             }
             else if (c is Panel || c is FlowLayoutPanel || c is TableLayoutPanel)
             {
-                if (c == _list.Parent)
-                {
-                    c.BackColor = Ui.Surface;
-                }
-                else
-                {
-                    c.BackColor = Ui.Bg;
-                }
+                c.BackColor = (_list != null && c == _list.Parent)
+                    ? PopupPalette.Surface
+                    : PopupPalette.Bg;
             }
             else if (c is Label)
             {
                 Label l = (Label)c;
-                if (l == _stationLabel) l.ForeColor = Ui.Text;
-                else if (l == _titleLabel || l == _volumeLabel) l.ForeColor = Ui.SubText;
+                if (l == _stationLabel) l.ForeColor = PopupPalette.Text;
+                else if (l == _titleLabel || l == _volumeLabel) l.ForeColor = PopupPalette.SubText;
                 else if (l == _statusLabel) l.ForeColor = StateColor(_app.Player.State);
-                else if (l == _emptyLabel) { l.ForeColor = Ui.SubText; l.BackColor = Ui.Surface; }
-                else if (l.Text == "Мои станции") { l.ForeColor = Ui.SubText; l.BackColor = Ui.Surface; }
-                else l.ForeColor = Ui.SubText;
+                else if (l == _emptyLabel) { l.ForeColor = PopupPalette.SubText; l.BackColor = PopupPalette.Surface; }
+                else if (l.Text == "Мои станции") { l.ForeColor = PopupPalette.SubText; l.BackColor = PopupPalette.Surface; }
+                else l.ForeColor = PopupPalette.SubText;
                 if (l != _emptyLabel && l.Text != "Мои станции") l.BackColor = Color.Transparent;
             }
             foreach (Control child in c.Controls)
             {
-                ApplyThemeToControl(child);
+                ApplyPaletteToControl(child);
             }
         }
 
@@ -494,7 +527,9 @@ namespace RadioTrayWin11
                 string song = _app.CurrentSongTitle;
 
                 _stationLabel.Text = string.IsNullOrEmpty(station) ? AppInfo.Name : station;
+                _stationLabel.ForeColor = PopupPalette.Text;
                 _titleLabel.Text = string.IsNullOrEmpty(song) ? "Прямой эфир" : song;
+                _titleLabel.ForeColor = PopupPalette.SubText;
                 _statusLabel.Text = _app.StatusText;
                 _statusLabel.ForeColor = StateColor(state);
 
@@ -512,11 +547,16 @@ namespace RadioTrayWin11
                 _downloadButton.Enabled = song.Length > 0;
                 _recordButton.Enabled = active || _app.IsRecording;
                 _recordButton.Text = _app.IsRecording ? "\uE73B" : "\uE7C8";
-                _recordButton.ForeColor = _app.IsRecording ? Ui.Danger : (_recordButton.Enabled ? Ui.Text : Ui.SubText);
+                NeonGlyphButton recBtn = _recordButton as NeonGlyphButton;
+                if (recBtn != null)
+                {
+                    recBtn.SetNeonColor(_app.IsRecording ? PopupPalette.Danger : PopupPalette.Cyan);
+                }
                 _tips.SetToolTip(_recordButton, _app.IsRecording ? "Остановить запись" : "Записать эфир в файл (ffmpeg)");
 
                 _volumeBar.Value = _app.Player.Volume;
                 _volumeLabel.Text = _app.Player.Volume + "%";
+                _volumeLabel.ForeColor = PopupPalette.SubText;
                 _muteButton.Text = _app.Player.Muted ? "\uE74F" : "\uE767";
                 _tips.SetToolTip(_muteButton, _app.Player.Muted ? "Включить звук" : "Выключить звук");
 
@@ -581,15 +621,15 @@ namespace RadioTrayWin11
             switch (state)
             {
                 case PlaybackState.Playing:
-                    return Ui.Accent;
+                    return PopupPalette.Cyan;
                 case PlaybackState.Paused:
-                    return Ui.AccentPaused;
+                    return PopupPalette.Paused;
                 case PlaybackState.Loading:
-                    return Ui.Warning;
+                    return PopupPalette.Warning;
                 case PlaybackState.Error:
-                    return Ui.Danger;
+                    return PopupPalette.Danger;
                 default:
-                    return Ui.SubText;
+                    return PopupPalette.SubText;
             }
         }
 
@@ -662,11 +702,19 @@ namespace RadioTrayWin11
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            using (GraphicsPath path = Ui.RoundPath(new Rectangle(0, 0, Width - 1, Height - 1), 14))
-            using (Pen pen = new Pen(Ui.Border))
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            Rectangle bounds = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (GraphicsPath path = Ui.RoundPath(bounds, 14))
             {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                e.Graphics.DrawPath(pen, path);
+                using (Pen glow = new Pen(Color.FromArgb(30, PopupPalette.Cyan), 3f))
+                {
+                    glow.LineJoin = LineJoin.Round;
+                    e.Graphics.DrawPath(glow, path);
+                }
+                using (Pen pen = new Pen(PopupPalette.Border))
+                {
+                    e.Graphics.DrawPath(pen, path);
+                }
             }
         }
 
@@ -689,6 +737,257 @@ namespace RadioTrayWin11
             {
                 DoubleBuffered = true;
                 SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
+            }
+        }
+
+        private class NeonGlyphButton : Button
+        {
+            private readonly bool _primary;
+            private Color _neon;
+            private bool _hover;
+            private bool _pressed;
+
+            public NeonGlyphButton(string glyph, float fontSize, Size size,
+                bool primary, Color neon, EventHandler onClick)
+            {
+                _primary = primary;
+                _neon = neon;
+                Text = glyph;
+                Size = size;
+                Font = Ui.GlyphFont(fontSize);
+                FlatStyle = FlatStyle.Flat;
+                FlatAppearance.BorderSize = 0;
+                UseVisualStyleBackColor = false;
+                TabStop = false;
+                Cursor = Cursors.Hand;
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                         ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+                if (onClick != null)
+                {
+                    Click += onClick;
+                }
+            }
+
+            public void SetNeonColor(Color color)
+            {
+                if (_neon == color) return;
+                _neon = color;
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(1, 1, Width - 2, Height - 2);
+                Color neon = _neon.IsEmpty ? PopupPalette.Cyan : _neon;
+                bool danger = neon.ToArgb() == PopupPalette.Danger.ToArgb();
+
+                Color fill = PopupPalette.Bg;
+                Color border = _primary ? neon : Color.FromArgb(110, 120, 132);
+                Color foreground = _primary ? neon : PopupPalette.Icon;
+                Color glow = Color.FromArgb(_primary ? 72 : 36, neon);
+
+                if (!Enabled)
+                {
+                    border = Color.FromArgb(60, 70, 82);
+                    foreground = PopupPalette.Disabled;
+                    glow = Color.Transparent;
+                }
+                else if (_pressed)
+                {
+                    fill = Color.FromArgb(28, 34, 42);
+                    border = Color.FromArgb(220, neon);
+                    foreground = _primary ? Color.FromArgb(230, neon) : PopupPalette.Text;
+                    glow = Color.FromArgb(92, neon);
+                }
+                else if (_hover)
+                {
+                    fill = Color.FromArgb(22, 28, 36);
+                    border = _primary ? Color.FromArgb(255, neon) : PopupPalette.Text;
+                    foreground = _primary ? neon : PopupPalette.Text;
+                    glow = Color.FromArgb(_primary ? 100 : 55, neon);
+                }
+
+                if (danger && Enabled && !_primary)
+                {
+                    border = Color.FromArgb(_hover || _pressed ? 230 : 150, neon);
+                    foreground = _hover || _pressed ? neon : PopupPalette.Icon;
+                    glow = Color.FromArgb(_hover || _pressed ? 70 : 24, neon);
+                }
+
+                using (GraphicsPath path = Ui.RoundPath(r, 10))
+                {
+                    using (SolidBrush brush = new SolidBrush(fill))
+                    {
+                        e.Graphics.FillPath(brush, path);
+                    }
+                    if (glow.A > 0)
+                    {
+                        using (Pen glowPen = new Pen(glow, _primary ? 3f : 2.2f))
+                        {
+                            glowPen.LineJoin = LineJoin.Round;
+                            e.Graphics.DrawPath(glowPen, path);
+                        }
+                    }
+                    using (Pen pen = new Pen(border, _primary ? 1.7f : 1f))
+                    {
+                        e.Graphics.DrawPath(pen, path);
+                    }
+                }
+
+                TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, foreground,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+            }
+
+            protected override void OnMouseEnter(EventArgs e)
+            {
+                _hover = true; Invalidate(); base.OnMouseEnter(e);
+            }
+            protected override void OnMouseLeave(EventArgs e)
+            {
+                _hover = false; _pressed = false; Invalidate(); base.OnMouseLeave(e);
+            }
+            protected override void OnMouseDown(MouseEventArgs mevent)
+            {
+                if (mevent.Button == MouseButtons.Left) { _pressed = true; Invalidate(); }
+                base.OnMouseDown(mevent);
+            }
+            protected override void OnMouseUp(MouseEventArgs mevent)
+            {
+                _pressed = false; Invalidate(); base.OnMouseUp(mevent);
+            }
+            protected override void OnEnabledChanged(EventArgs e)
+            {
+                if (!Enabled) { _hover = false; _pressed = false; }
+                Invalidate(); base.OnEnabledChanged(e);
+            }
+        }
+
+        private class NeonVolumeBar : Control
+        {
+            private int _value = 50;
+            private bool _dragging;
+            public event EventHandler ValueChanged;
+
+            public NeonVolumeBar()
+            {
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                         ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
+                         ControlStyles.Selectable, true);
+                BackColor = PopupPalette.Bg;
+                Minimum = 0;
+                Maximum = 100;
+                Cursor = Cursors.Hand;
+                TabStop = false;
+            }
+
+            public int Minimum { get; set; }
+            public int Maximum { get; set; }
+
+            public int Value
+            {
+                get { return _value; }
+                set
+                {
+                    int v = value;
+                    if (v < Minimum) v = Minimum;
+                    if (v > Maximum) v = Maximum;
+                    if (_value == v) return;
+                    _value = v;
+                    Invalidate();
+                    EventHandler handler = ValueChanged;
+                    if (handler != null) handler(this, EventArgs.Empty);
+                }
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                int pad = 10;
+                int cy = Height / 2;
+                int trackHeight = 4;
+                Rectangle track = new Rectangle(pad, cy - trackHeight / 2, Math.Max(1, Width - pad * 2), trackHeight);
+                int radius = 2;
+
+                using (GraphicsPath trackPath = Ui.RoundPath(track, radius))
+                using (SolidBrush trackBrush = new SolidBrush(Color.FromArgb(44, 52, 64)))
+                {
+                    e.Graphics.FillPath(trackBrush, trackPath);
+                }
+
+                float range = Math.Max(1, Maximum - Minimum);
+                float ratio = (_value - Minimum) / range;
+                int fillWidth = (int)Math.Round(track.Width * ratio);
+                if (fillWidth > 0)
+                {
+                    Rectangle fill = new Rectangle(track.X, track.Y, fillWidth, track.Height);
+                    using (GraphicsPath fillPath = Ui.RoundPath(new Rectangle(track.X, track.Y, Math.Max(radius * 2 + 1, fillWidth), track.Height), radius))
+                    using (LinearGradientBrush fillBrush = new LinearGradientBrush(
+                        new Rectangle(track.X, 0, Math.Max(1, track.Width), Height),
+                        PopupPalette.Cyan, PopupPalette.Purple, LinearGradientMode.Horizontal))
+                    {
+                        e.Graphics.FillPath(fillBrush, fillPath);
+                    }
+                    using (Pen glow = new Pen(Color.FromArgb(55, PopupPalette.Cyan), 3f))
+                    {
+                        e.Graphics.DrawLine(glow, track.X + 1, cy, track.X + fillWidth, cy);
+                    }
+                }
+
+                int thumbX = track.X + (int)Math.Round(track.Width * ratio);
+                int thumbR = 6;
+                Rectangle thumb = new Rectangle(thumbX - thumbR, cy - thumbR, thumbR * 2, thumbR * 2);
+                using (SolidBrush glowBrush = new SolidBrush(Color.FromArgb(60, PopupPalette.Cyan)))
+                {
+                    e.Graphics.FillEllipse(glowBrush, thumb.X - 3, thumb.Y - 3, thumb.Width + 6, thumb.Height + 6);
+                }
+                using (SolidBrush thumbBrush = new SolidBrush(Color.FromArgb(230, 242, 248)))
+                {
+                    e.Graphics.FillEllipse(thumbBrush, thumb);
+                }
+                using (Pen ring = new Pen(Color.FromArgb(170, PopupPalette.Cyan), 1.5f))
+                {
+                    e.Graphics.DrawEllipse(ring, thumb);
+                }
+            }
+
+            private void SetFromPoint(int x)
+            {
+                int pad = 10;
+                int width = Math.Max(1, Width - pad * 2);
+                float ratio = (x - pad) / (float)width;
+                if (ratio < 0) ratio = 0;
+                if (ratio > 1) ratio = 1;
+                int v = Minimum + (int)Math.Round((Maximum - Minimum) * ratio);
+                Value = v;
+            }
+
+            protected override void OnMouseDown(MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left)
+                {
+                    _dragging = true;
+                    Capture = true;
+                    SetFromPoint(e.X);
+                }
+                base.OnMouseDown(e);
+            }
+
+            protected override void OnMouseMove(MouseEventArgs e)
+            {
+                if (_dragging)
+                {
+                    SetFromPoint(e.X);
+                }
+                base.OnMouseMove(e);
+            }
+
+            protected override void OnMouseUp(MouseEventArgs e)
+            {
+                _dragging = false;
+                Capture = false;
+                base.OnMouseUp(e);
             }
         }
     }
